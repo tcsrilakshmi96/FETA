@@ -3,7 +3,7 @@ import { isMainlandChina, type City } from "@/lib/cities";
 import { cityAt, searchCities } from "@/lib/server/cities";
 import type { Itinerary } from "@/lib/server/itinerary";
 import { planDays } from "@/lib/server/plan-days";
-import { bestPhoto, findDestination, searchPlaces, type Place } from "@/lib/server/places";
+import { bestPhoto, findDestination, placeLocation, searchPlaces, type Place } from "@/lib/server/places";
 import { photoRef } from "@/lib/server/photo-ref";
 import { brandOf, type Pick } from "@/lib/server/picks";
 import { askGemini } from "@/lib/server/taste-reader";
@@ -209,9 +209,13 @@ export async function planCityDays(opts: {
   if (!at) return { itinerary: null, notice: `I couldn't find ${c.name} on the map.` };
   if (isMainlandChina(at.city)) return { itinerary: null, notice: `Feta can't check places in mainland China yet, so I can't plan days in ${c.name}.` };
   // From their hotel, else the area they chose to stay in (looked up once,
-  // about ₹3), else the place itself.
-  const base = !opts.hotel && c.base ? await findDestination(`${c.base}, ${c.name}, ${c.country}`) : null;
-  const point = opts.hotel ?? base ?? at;
+  // about ₹3), else the place itself. A hotel chosen on an earlier visit is
+  // kept only as its place ID, so the card can't send where it is: it's
+  // looked up here (about ₹0.4) rather than quietly planning from the area.
+  const chosen = opts.trip.stays?.[String(opts.index)]?.chosen;
+  const hotel = opts.hotel ?? (chosen ? await placeLocation(chosen).catch(() => null) : null);
+  const base = !hotel && c.base ? await findDestination(`${c.base}, ${c.name}, ${c.country}`) : null;
+  const point = hotel ?? base ?? at;
   const origin = { lat: point.lat, lng: point.lng, label: c.base ? `Near ${c.base}` : `Anywhere in ${c.name}`, source: "city" as const, city: at.city };
   // The first day in this city: the trip's start plus the nights before it.
   const before = opts.trip.cities.slice(0, opts.index).reduce((n, x) => n + x.nights, 0) + opts.fromDay;
@@ -226,7 +230,7 @@ export async function planCityDays(opts: {
     focus: c.focus,
     trip: `${c.name} · ${opts.trip.title}`.slice(0, 60),
     place: c.name,
-    hotel: opts.hotel,
+    hotel,
   });
   if (!itinerary) return { itinerary: null, notice: limited ?? `I couldn't find enough open places to plan those days in ${c.name}.` };
   return { itinerary };
