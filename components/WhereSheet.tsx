@@ -50,16 +50,22 @@ export default function WhereSheet({ origin, onChange, onClose }: { origin: Orig
   const session = useRef("");
   const input = useRef<HTMLInputElement>(null);
   const [off, setOff] = useState(false);
+  // Cities matched what's typed, so areas were left out until they ask.
+  const [areasToo, setAreasToo] = useState(false);
 
   // Cities anywhere in the world (Feta's own list, free) and, from 3
-  // letters, areas in this city (Google's suggestions).
+  // letters, areas in this city (Google's suggestions, paid per few letters
+  // unless one is chosen), asked only when no city matches what's typed
+  // (audit, 27 Nov 2026; founder's yes, 29 Nov 2026).
   useEffect(() => {
     const q = typed.trim();
     if (q.length < 2) return;
     let live = true;
     const t = setTimeout(async () => {
       session.current ||= newAreaSession();
-      const [c, a] = await Promise.all([justChose ? Promise.resolve([]) : findCities(q), q.length >= 3 ? suggestAreas(q, city, session.current) : Promise.resolve([])]);
+      const c = justChose ? [] : await findCities(q);
+      if (!live) return;
+      const a = (!c.length || areasToo) && q.length >= 3 ? await suggestAreas(q, city, session.current) : [];
       if (!live) return;
       setCities(c.slice(0, 4));
       setAreas(a.slice(0, 5));
@@ -68,7 +74,7 @@ export default function WhereSheet({ origin, onChange, onClose }: { origin: Orig
       live = false;
       clearTimeout(t);
     };
-  }, [typed, city, justChose]);
+  }, [typed, city, justChose, areasToo]);
 
   function done(o: Origin) {
     saveOrigin(o);
@@ -159,6 +165,7 @@ export default function WhereSheet({ origin, onChange, onClose }: { origin: Orig
           value={typed}
           onChange={(e) => {
             setTyped(e.target.value);
+            setAreasToo(false);
             if (e.target.value.trim().length < 2) {
               setCities([]);
               setAreas([]);
@@ -182,6 +189,17 @@ export default function WhereSheet({ origin, onChange, onClose }: { origin: Orig
                 </button>
               </li>
             ))}
+            {cities.length > 0 && !areas.length && q.length >= 3 && (
+              <li>
+                <button type="button" className={styles.row} disabled={!!busy || areasToo} onClick={() => setAreasToo(true)}>
+                  <span className={styles.icon} aria-hidden="true">📍</span>
+                  <span className={styles.text}>
+                    <strong>Look for “{q}” in {city.name}</strong>
+                    <span>{areasToo ? "Looking…" : "An area or landmark there"}</span>
+                  </span>
+                </button>
+              </li>
+            )}
             {areas.map((s) => (
               <li key={s.placeId}>
                 <button type="button" className={styles.row} disabled={!!busy} onClick={() => chooseArea(s)}>
