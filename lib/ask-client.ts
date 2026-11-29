@@ -20,7 +20,7 @@ export type { AskReply };
 // Feta's own words about them, never Google's (app/api/ask/route.ts).
 function onScreen(origin: Origin) {
   const home = onHome(origin);
-  const brief = (p: PlacePick, ref: string) => ({ ref, placeId: p.placeId, kind: p.kind, serves: p.serves ?? [], fetaPick: p.fetaNote !== undefined, lat: p.lat, lng: p.lng, priceLevel: p.priceLevel });
+  const brief = (p: PlacePick, ref: string) => ({ ref, placeId: p.placeId, kind: p.kind, serves: p.serves ?? [], fetaPick: p.fetaNote !== undefined, lat: p.lat, lng: p.lng });
   return [...home.eat.map((p, i) => brief(p, `eat${i + 1}`)), ...home.do.map((p, i) => brief(p, `do${i + 1}`))];
 }
 

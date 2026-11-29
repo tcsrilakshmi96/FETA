@@ -1,4 +1,4 @@
-import { MEALS, asksQuestion, homePicks, kmApart, plainReply, tripDays, withDinner, type Meal } from "@/lib/ask-rules";
+import { MEALS, asksQuestion, homePicks, plainReply, tripDays, withDinner, type Meal } from "@/lib/ask-rules";
 import { isMainlandChina, type City } from "@/lib/cities";
 import { cityAt, cityById, isCountryName, searchCities } from "@/lib/server/cities";
 import { askIs, limitNoticeHere, overBudget, withCosts } from "@/lib/server/costs";
@@ -148,8 +148,7 @@ export async function POST(request: Request) {
     .map((p) => {
       const what = p.kind === "EVENT" ? "an event" : p.kind === "DO" ? "something to do" : p.kind === "DRINK" ? "a place to drink" : "a place to eat";
       const why = [...new Set(p.serves.map(forLabel).filter(Boolean))].slice(0, 2).join(", ");
-      const apart = onScreen[0] && p !== onScreen[0] && p.ref.startsWith("do") && onScreen[0].ref === "eat1" ? kmApart(onScreen[0], p) : null;
-      return `- ${p.ref}: ${what}${why ? `, for ${why}` : ""}${p.fetaPick ? " (one of the founder's own picks)" : ""}${p.priceLevel ? ` · price level ${p.priceLevel} of 4` : ""}${apart !== null ? ` · ${apart} km from eat1` : ""}`;
+      return `- ${p.ref}: ${what}${why ? `, for ${why}` : ""}${p.fetaPick ? " (one of the founder's own picks)" : ""}`;
     })
     .join("\n");
   const { data: worn } = await db.from("style_sets").select("looks, chosen").eq("day", new Intl.DateTimeFormat("en-CA", { timeZone: homeCity?.timeZone ?? "UTC" }).format(new Date())).not("chosen", "is", null).order("chosen_at", { ascending: false }).limit(1).maybeSingle();

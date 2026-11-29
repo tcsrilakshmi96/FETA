@@ -8,7 +8,7 @@
 // for a final check before release (about ₹50; ask the founder first). In
 // live mode the expectations that name test places are skipped.
 
-import { asksQuestion, homePicks, kmApart, plainReply, tripDays, withDinner } from "@/lib/ask-rules";
+import { asksQuestion, homePicks, plainReply, tripDays, withDinner } from "@/lib/ask-rules";
 import { kindOfPlace } from "@/lib/place-words";
 import { buildItinerary } from "@/lib/server/itinerary";
 import { parseRange, stayKind, stayRange } from "@/lib/stay-budget";
@@ -920,7 +920,7 @@ async function main() {
     // Ask Feta knows Home's picks (tester, 26 Nov 2026), by ref and Feta's own words only
     homePicks([{ ref: "eat1", placeId: "a", kind: "EAT", serves: ["cuisine_thai"], lat: 12.97, lng: 77.6 }, { ref: "x9", placeId: "b" }, { ref: "do1", placeId: "c", kind: "EVENT", name: "Pizza class", lat: 13.1, lng: 77.6 }]).map((p) => p.ref).join() !== "eat1,do1" && "Ask takes a Home pick with a made-up ref",
     "name" in (homePicks([{ ref: "do1", placeId: "c", name: "Pizza class" }])[0] ?? {}) && "a Home pick's name reaches Ask's chat model",
-    kmApart(homePicks([{ ref: "eat1", placeId: "a", lat: 12.97, lng: 77.6 }])[0], homePicks([{ ref: "do1", placeId: "c", lat: 13.13, lng: 77.6 }])[0]) !== 17.8 && "Ask isn't told how far the thing to do is from dinner",
+    "priceLevel" in (homePicks([{ ref: "eat1", placeId: "a", priceLevel: 3 }])[0] ?? {}) && "a Home pick's Google price level reaches Ask's chat model",
     servesLabels({ answers: { ...EMPTY_ANSWERS }, lines: [], own: [], yes: ["cuisine_thai"], no: [] } as unknown as Taste, searchCities("Bengaluru", 1)[0])("cuisine_thai") === null && "Ask can't say what a Home pick was for",
     // Rooftops chosen under things to do are searched there (founder, 26 Nov 2026)
     !allIntents({ answers: { ...EMPTY_ANSWERS, interests: ["live_music", "rooftops"] }, lines: [], yes: [], no: [] } as Taste, { category: "experiences", city: searchCities("Bengaluru", 1)[0], tweaks: [], rotation: 0 }).some((i) => i.id === "interest_rooftops") && "Rooftops chosen under things to do isn't searched there",

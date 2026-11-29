@@ -1,4 +1,3 @@
-import { distanceKm } from "@/lib/cities";
 // What code checks in Ask Feta's answers (app/api/ask/route.ts): only the
 // things the chat model kept getting wrong. Kept apart so the quality check
 // (npm run eval) can test them without calling the model.
@@ -60,8 +59,11 @@ export function tripDays(message: string): number {
 }
 
 // Home's picks as Ask Feta gets them (ask-client.ts onScreen): checked, at
-// most 4 of each, refs "eat1"–"eat4" and "do1"–"do4" only.
-export type HomePick = { ref: string; placeId: string; kind: string; serves: string[]; fetaPick: boolean; lat?: number; lng?: number; priceLevel?: number };
+// most 4 of each, refs "eat1"–"eat4" and "do1"–"do4" only. Where a pick is
+// (lat, lng) is used only to search near it, never told to the chat model,
+// and nothing else from Google comes with it (audit, 27 Nov 2026: price level
+// and km apart reached Venice; founder's yes, 29 Nov 2026).
+export type HomePick = { ref: string; placeId: string; kind: string; serves: string[]; fetaPick: boolean; lat?: number; lng?: number };
 export function homePicks(raw: unknown): HomePick[] {
   if (!Array.isArray(raw)) return [];
   const num = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? n : undefined);
@@ -76,11 +78,6 @@ export function homePicks(raw: unknown): HomePick[] {
       fetaPick: p.fetaPick === true,
       lat: num(p.lat),
       lng: num(p.lng),
-      priceLevel: [1, 2, 3, 4].includes(num(p.priceLevel) ?? 0) ? num(p.priceLevel) : undefined,
     }));
 }
 
-export function kmApart(a: HomePick, b: HomePick): number | null {
-  if (a.lat === undefined || a.lng === undefined || b.lat === undefined || b.lng === undefined) return null;
-  return Math.round(distanceKm({ lat: a.lat, lng: a.lng }, { lat: b.lat, lng: b.lng }) * 10) / 10;
-}
