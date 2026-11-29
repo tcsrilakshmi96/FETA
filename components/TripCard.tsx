@@ -111,7 +111,7 @@ export default function TripCard({ id, home, onStop, page = false }: { id: strin
   }
 
   // Where in a big place or a region they'll stay (founder, 27 Nov 2026):
-  // its hotels and day plans are searched there.
+  // its hotels and day plans are searched there, so changing it clears both.
   async function chooseBase(index: number, base: string | null) {
     setBusy(`base-${index}`);
     const r = await tripAction<{ trip: Trip }>({ id, action: "base", index, base });
@@ -121,6 +121,12 @@ export default function TripCard({ id, home, onStop, page = false }: { id: strin
     setCities(r.trip.cities);
     setOwnArea(null);
     setStays(null);
+    // That place's days are planned again from the new area.
+    setDays((d) => {
+      const rest = { ...d };
+      delete rest[index];
+      return rest;
+    });
   }
 
   function choose(index: number, stay: Stay) {

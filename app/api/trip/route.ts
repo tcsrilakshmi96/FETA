@@ -78,14 +78,18 @@ export async function POST(request: Request) {
   }
 
   // Where in a city or region they'll stay: one of the areas suggested with
-  // the route, or their own words. Its hotels are found again after.
+  // the route, or their own words. Its hotels are found again after, and its
+  // day plans are made again from there (audit, 27 Nov 2026: days planned
+  // from Panjim stayed after moving to North Goa; founder's yes, 29 Nov 2026).
   if (body.action === "base" && city) {
     const base = typeof body.base === "string" && body.base.trim() ? body.base.trim().slice(0, 40) : null;
     const cities = trip.cities.map((c, i) => (i === index ? { ...c, base } : c));
     const stays = { ...trip.stays };
     delete stays[String(index)];
-    await save({ cities, stays });
-    return Response.json({ trip: { ...trip, cities, stays } });
+    const days = { ...(trip.days ?? {}) };
+    delete days[String(index)];
+    await save({ cities, stays, days });
+    return Response.json({ trip: { ...trip, cities, stays, days } });
   }
 
   if (body.action === "choose" && city) {
