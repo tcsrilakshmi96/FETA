@@ -648,5 +648,30 @@
   "kind": "function",
   "name": "cap_look_pictures",
   "file": "20261126150000_style_photo_checks.sql"
+ },
+ {
+  "kind": "function",
+  "name": "sync_notion_places",
+  "file": "20261129120000_notion_picks.sql"
+ },
+ {
+  "kind": "column",
+  "name": "founder_places.found_on",
+  "file": "20261129120000_notion_picks.sql"
+ },
+ {
+  "kind": "column",
+  "name": "founder_places.link",
+  "file": "20261129120000_notion_picks.sql"
+ },
+ {
+  "kind": "column",
+  "name": "founder_places.mentions",
+  "file": "20261129120000_notion_picks.sql"
+ },
+ {
+  "kind": "column",
+  "name": "founder_places.notion_id",
+  "file": "20261129120000_notion_picks.sql"
  }
 ]

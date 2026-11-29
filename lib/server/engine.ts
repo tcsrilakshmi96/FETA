@@ -423,6 +423,7 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
       ...(compromise ? { skipUnless: compromise } : r?.verdict === "Skip unless" && r.skipUnless ? { skipUnless: r.skipUnless } : {}),
       because: named ? `You searched for it.${candidate.outside?.length ? ` ${candidate.outside.join(" · ")}.` : ""}` : becauseFor(result.intents.filter((i) => candidate.intents?.includes(i.id))),
       ...(candidate.fetaNote !== undefined ? { fetaNote: candidate.fetaNote } : {}),
+      ...(candidate.foundOn && candidate.fetaNote === undefined ? { foundOn: candidate.foundOn } : {}),
       ...(candidate.local && candidate.fetaNote === undefined ? { local: true } : {}),
       ...(candidate.featured && candidate.fetaNote === undefined ? { featured: candidate.featured } : {}),
       ...(candidate.intents?.length ? { serves: candidate.intents } : {}),
@@ -750,8 +751,10 @@ async function venueFor(db: SupabaseClient, e: FoundEvent, city: City, origin: {
 // 2026: "lists first, Google to fill gaps"; curate.ts searches Google only
 // for what they don't already cover): up to 3 of the founder's within
 // reach, the ones whose tags say most about what this person wants first,
-// then the nearest (feta-places.ts, list-tags.ts), 4 local favourites
-// chosen the same way (a food one must turn out to be mainly a place to eat
+// then the nearest (feta-places.ts, list-tags.ts), 4 places a creator's
+// video or post recommends and local favourites between them, creators first
+// (founder, 29 Nov 2026: her picks, then the Notion list, then local
+// favourites), chosen the same way (a food one must turn out to be mainly a place to eat
 // or drink), up to 4 places the city's guides feature that match them
 // (featured.ts), and 1 from people with a similar taste; about ₹1.7 each.
 // The ones that fit, by Google type or by their tags, come before Google's
@@ -788,34 +791,38 @@ async function fetaCandidates(ctx: {
 }): Promise<Curated> {
   const kinds: Kind[] = ctx.body.category === "food_drinks" ? ["EAT", "DRINK"] : ["DO"];
   const [curated, guides, community] = await Promise.all([
-    founderPlacesNear(ctx.db, { city: ctx.city, kinds, origin: ctx.origin, taste: ctx.taste, sources: ["founder", "local"] }),
+    founderPlacesNear(ctx.db, { city: ctx.city, kinds, origin: ctx.origin, taste: ctx.taste, sources: ["founder", "creator", "local"] }),
     featuredFor(ctx.db, ctx.city, ctx.body.category, cityCalendar(ctx.city.timeZone).today),
     ctx.db.rpc("feta_favourites", { p_city: ctx.city.id, p_category: ctx.body.category }),
   ]);
   // Only list places whose vibe fits theirs (founder, 24 Nov 2026), by tags.
   const vibe = vibeOf(ctx.taste);
   const fitting = curated.filter((f) => !vibeClash(f, vibe));
-  const founder = fitting.filter((f) => !f.local);
-  const locals = fitting.filter((f) => f.local && !founder.some((m) => m.placeId === f.placeId));
+  const founder = fitting.filter((f) => !f.local && !f.foundOn);
+  const creators = fitting.filter((f) => f.foundOn && !founder.some((m) => m.placeId === f.placeId));
+  const creatorOf = new Map(creators.map((f) => [f.placeId, f.foundOn!]));
+  const locals = fitting.filter((f) => f.local && !founder.some((m) => m.placeId === f.placeId) && !creatorOf.has(f.placeId));
   const localIds = new Set(locals.map((f) => f.placeId));
-  // One label per place, as they're ordered: hers, then local favourite,
+  // One label per place, as they're ordered: hers, then found on YouTube or
+  // Instagram, then local favourite,
   // then Featured in (tester, 23 Nov 2026: "Local favourite" on the card,
   // "Featured in" in its details).
-  const featured = new Map((guides?.places ?? []).filter((f) => !founder.some((m) => m.placeId === f.placeId) && !localIds.has(f.placeId) && !vibeClash(f, vibe)).map((f) => [f.placeId, { guide: f.guide, url: f.url, searchHtml: guides!.searchHtml, name: f.name, tags: f.tags }]));
+  const featured = new Map((guides?.places ?? []).filter((f) => !founder.some((m) => m.placeId === f.placeId) && !creatorOf.has(f.placeId) && !localIds.has(f.placeId) && !vibeClash(f, vibe)).map((f) => [f.placeId, { guide: f.guide, url: f.url, searchHtml: guides!.searchHtml, name: f.name, tags: f.tags }]));
   const notes = new Map(founder.map((f) => [f.placeId, f.note]));
   const loved = new Map(((community.data ?? []) as { place_id: string; lovers: number; similar: number }[]).map((c) => [c.place_id, c]));
-  const onList = (id: string) => notes.has(id) || loved.has(id) || localIds.has(id) || featured.has(id);
+  const onList = (id: string) => notes.has(id) || loved.has(id) || creatorOf.has(id) || localIds.has(id) || featured.has(id);
   const tagsOf = new Map<string, { name: string; note?: string; tags?: string[] }>([...fitting.map((f) => [f.placeId, f] as const), ...[...featured.entries()].map(([id, f]) => [id, f] as const)]);
   const label = (c: Candidate): Candidate => ({
     ...c,
     ...(tagsOf.has(c.place.id) ? { listServes: listServes(tagsOf.get(c.place.id)!, ctx.intents) } : {}),
     ...(notes.has(c.place.id) ? { fetaNote: notes.get(c.place.id) } : {}),
     ...(loved.has(c.place.id) ? { lovedBy: loved.get(c.place.id)!.lovers } : {}),
+    ...(creatorOf.has(c.place.id) ? { foundOn: creatorOf.get(c.place.id) } : {}),
     ...(localIds.has(c.place.id) ? { local: true } : {}),
     ...(featured.has(c.place.id) ? { featured: { guide: featured.get(c.place.id)!.guide, url: featured.get(c.place.id)!.url, searchHtml: featured.get(c.place.id)!.searchHtml } } : {}),
   });
   const mark = (c: Candidate) => (onList(c.place.id) ? label(c) : null);
-  if (notes.size === 0 && loved.size === 0 && localIds.size === 0 && featured.size === 0) return { looked: [], mark };
+  if (notes.size === 0 && loved.size === 0 && creatorOf.size === 0 && localIds.size === 0 && featured.size === 0) return { looked: [], mark };
   // Each live check costs about ₹1.7: places whose tags, name and note say
   // nothing about what they want get at most 2 checks between them, nearest
   // first (founder, 23 Nov 2026: optimise; they rarely turn out to fit).
@@ -827,14 +834,14 @@ async function fetaCandidates(ctx: {
   };
   const lookups = [
     ...byFit(founder.filter((f) => !ctx.exclude.has(f.placeId))).slice(0, FETA_LOOKUPS),
-    ...byFit(locals.filter((f) => !ctx.exclude.has(f.placeId))).slice(0, LOCAL_LOOKUPS),
+    ...[...byFit(creators.filter((f) => !ctx.exclude.has(f.placeId))), ...byFit(locals.filter((f) => !ctx.exclude.has(f.placeId)))].slice(0, LOCAL_LOOKUPS),
     ...featuredToCheck([...featured.entries()].filter(([id]) => !ctx.exclude.has(id)).map(([id, f]) => ({ id, name: f.name, tags: f.tags })), ctx.intents),
     ...(ctx.body.search ? [] : [...loved.values()].filter((c) => c.similar > 0 && !ctx.exclude.has(c.place_id)).slice(0, COMMUNITY_LOOKUPS).map((c) => c.place_id)),
   ];
   const places = (await Promise.all([...new Set(lookups)].map((id) => placeDetails(id, ctx.needsDiet))))
     .filter((p): p is Place => !!p)
     // A local favourite matched by name only: a food one must really be a place to eat or drink.
-    .filter((p) => !(localIds.has(p.id) || featured.has(p.id)) || ctx.body.category !== "food_drinks" || mainlyOf(p, "food_drinks"));
+    .filter((p) => !(creatorOf.has(p.id) || localIds.has(p.id) || featured.has(p.id)) || ctx.body.category !== "food_drinks" || mainlyOf(p, "food_drinks"));
   const passed = applyHardFilters(places, {
     taste: ctx.taste,
     category: ctx.body.category,

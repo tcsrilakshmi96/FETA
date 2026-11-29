@@ -5,7 +5,7 @@ import { distanceKm, type City } from "@/lib/cities";
 import { cityById } from "@/lib/server/cities";
 import { serverWriteKey } from "@/lib/server/costs";
 import { placeLocation } from "@/lib/server/places";
-import { tooFar, type Kind, type Taste } from "@/lib/server/picks";
+import { tooFar, type FoundOn, type Kind, type Taste } from "@/lib/server/picks";
 
 // The founder's places within reach of the person, nearest first, for the
 // picks and the ★ Feta Picks sheet (founder, 17 Nov 2026: "it's showing
@@ -17,15 +17,25 @@ const LOCATE_AT_ONCE = 40;
 const DUE_MS = 25 * 24 * 3600 * 1000;
 const RETRY_MS = 24 * 3600 * 1000;
 
-export type FounderPlace = { placeId: string; name: string; note: string; tags: string[]; kind: Kind; km: number; local: boolean };
+export type FounderPlace = { placeId: string; name: string; note: string; tags: string[]; kind: Kind; km: number; local: boolean; foundOn?: FoundOn };
 
 // "founder": her own places (★ Feta Picks, with her note). "local": places
-// locals recommend, from her research (founder, 19 Nov 2026), shown as
-// "Local favourite" with no note and never in the ★ sheet.
-export type PlaceSource = "founder" | "local";
+// locals recommend, from her research (founder, 19 Nov 2026) and Reddit in
+// her Notion picks, shown as "Local favourite" with no note and never in the
+// ★ sheet. "creator": a YouTube video or Instagram post in her Notion picks
+// recommends it (founder, 29 Nov 2026), "▶ Found on YouTube" with its link.
+export type PlaceSource = "founder" | "local" | "creator";
+
+// A creator's link opens only that site's own video or post, over https.
+export function creatorLink(site: unknown, url: unknown): url is string {
+  if (typeof url !== "string" || url.length > 300) return false;
+  if (site === "YouTube") return /^https:\/\/(www\.|m\.)?(youtube\.com\/(watch\?v=|shorts\/)|youtu\.be\/)[\w-]{6,}/.test(url);
+  if (site === "Instagram") return /^https:\/\/(www\.)?instagram\.com\/(p|reel|reels)\/[\w-]{5,}/.test(url);
+  return false;
+}
 
 export async function founderPlacesNear(db: SupabaseClient, opts: { city: City; kinds: Kind[]; origin: { lat: number; lng: number }; taste: Taste; sources?: PlaceSource[] }): Promise<FounderPlace[]> {
-  const { data } = await db.from("founder_places").select("place_id, name, note, tags, kind, source, lat, lng, located_at").eq("city_id", opts.city.id).eq("active", true).in("kind", opts.kinds).in("source", opts.sources ?? ["founder"]).limit(500);
+  const { data } = await db.from("founder_places").select("place_id, name, note, tags, kind, source, found_on, link, lat, lng, located_at").eq("city_id", opts.city.id).eq("active", true).in("kind", opts.kinds).in("source", opts.sources ?? ["founder"]).limit(500);
   const rows = data ?? [];
   // One Google couldn't find is tried again the next day, not on every
   // search (audit, 24 Nov 2026: up to ₹17 a search for places gone from Google).
@@ -38,7 +48,7 @@ export async function founderPlacesNear(db: SupabaseClient, opts: { city: City; 
   }
   return rows
     .filter((r) => r.lat !== null && r.lng !== null)
-    .map((r) => ({ placeId: r.place_id as string, name: (r.name as string) ?? "", note: (r.note as string) ?? "", tags: (r.tags as string[] | null) ?? [], kind: r.kind as Kind, local: r.source === "local", km: distanceKm(opts.origin, { lat: r.lat as number, lng: r.lng as number }) }))
+    .map((r) => ({ placeId: r.place_id as string, name: (r.name as string) ?? "", note: (r.note as string) ?? "", tags: (r.tags as string[] | null) ?? [], kind: r.kind as Kind, local: r.source === "local", ...(r.source === "creator" && creatorLink(r.found_on, r.link) ? { foundOn: { site: r.found_on as FoundOn["site"], url: r.link as string } } : {}), km: distanceKm(opts.origin, { lat: r.lat as number, lng: r.lng as number }) }))
     .filter((p) => !tooFar(p.km, opts.taste.answers))
     .sort((a, b) => a.km - b.km);
 }

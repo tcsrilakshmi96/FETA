@@ -320,7 +320,7 @@ export function selectPicks(
   const good = ranked.filter((r) => r.verdict !== "Skip unless").map((r) => r.index);
   const weak = ranked.filter((r) => r.verdict === "Skip unless").map((r) => r.index);
   const unranked = pool.map((_, i) => i).filter((i) => !byIndex.has(i));
-  const favourite = (i: number) => pool[i].fetaNote !== undefined || (pool[i].lovedBy ?? 0) > 0 || !!pool[i].local || !!pool[i].featured;
+  const favourite = (i: number) => pool[i].fetaNote !== undefined || (pool[i].lovedBy ?? 0) > 0 || !!pool[i].foundOn || !!pool[i].local || !!pool[i].featured;
   // No filler (founder, 19 Nov 2026: "the whole point of this app is
   // showing customised suggestions"): once they've shared anything, every
   // place shown, or kept as backup, is something they chose, said or love
@@ -375,9 +375,10 @@ export function selectPicks(
 
   // Shown curated first (founder, 19 Nov 2026: "feta picks and local
   // recommendations should be shown before the google searches"): hers,
-  // then loved by Feta users, local favourites, featured in a guide; then
-  // Google's. Best fit first within each.
-  const source = (i: number) => (pool[i].fetaNote !== undefined ? 0 : (pool[i].lovedBy ?? 0) > 0 ? 1 : pool[i].local ? 2 : pool[i].featured ? 3 : 4);
+  // then found on YouTube or Instagram (founder, 29 Nov 2026), loved by Feta
+  // users, local favourites, featured in a guide; then Google's. Best fit
+  // first within each.
+  const source = (i: number) => (pool[i].fetaNote !== undefined ? 0 : pool[i].foundOn ? 1 : (pool[i].lovedBy ?? 0) > 0 ? 2 : pool[i].local ? 3 : pool[i].featured ? 4 : 5);
   chosen.sort((a, b) => source(a) - source(b) || (rankOf.get(a) ?? 99) - (rankOf.get(b) ?? 99));
   const spares = order.filter((i) => !chosen.includes(i));
   return [...chosen.map((i) => ({ candidate: pool[i], ranked: byIndex.get(i) ?? null, spare: false })), ...spares.map((i) => ({ candidate: pool[i], ranked: byIndex.get(i) ?? null, spare: true }))];

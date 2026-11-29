@@ -109,6 +109,7 @@ export type StoredPick = {
   spare?: boolean; // backup for "Show me more", not shown at first
   lovedBy?: number; // Feta users who recommend it (counted live, not stored)
   local?: boolean; // a local favourite (feta-places.ts)
+  foundOn?: FoundOn; // a creator's video or post recommends it (feta-places.ts)
   featured?: FeaturedIn; // a city guide recommends it (featured.ts)
   serves?: string[]; // what they shared that it matched ("cuisine_thai", "loved_0"), for Choose for me
 };
@@ -402,9 +403,13 @@ export function poorlyKnown(place: Place) {
 // featured: a city guide recommends it, with the article's link and Google's
 // Search chip (the guide was found with Grounding with Google Search).
 export type FeaturedIn = { guide: string; url: string; searchHtml: string };
+// foundOn: a creator's YouTube video or Instagram post recommends it, from the
+// founder's Notion picks (founder, 29 Nov 2026: "just say found on youtube,
+// or instagram"; never who), with the link to that video or post.
+export type FoundOn = { site: "YouTube" | "Instagram"; url: string };
 // outside: a place searched for by name that breaks their usual rules says
 // so on its card ("Above your usual budget"), instead of being hidden.
-export type Candidate = { place: Place; km: number; fetaNote?: string; intents?: string[]; lovedBy?: number; local?: boolean; featured?: FeaturedIn; outside?: string[]; listServes?: string[] };
+export type Candidate = { place: Place; km: number; fetaNote?: string; intents?: string[]; lovedBy?: number; local?: boolean; foundOn?: FoundOn; featured?: FeaturedIn; outside?: string[]; listServes?: string[] };
 
 // How many places each hard filter removed, to explain an empty result.
 export type DropCounts = Record<"seen" | "far" | "price" | "diet" | "alcohol" | "hours" | "other", number>;
@@ -677,6 +682,7 @@ function describe(c: Candidate, i: number, category: Category) {
     (p.userRatingCount ?? 0) >= POPULAR_REVIEWS && "VERY POPULAR",
     c.fetaNote !== undefined && `FETA PICK, the founder's own favourite${c.fetaNote ? `: "${c.fetaNote}"` : ""}`,
     c.lovedBy && `FETA FAVOURITE, loved by ${c.lovedBy} Feta ${c.lovedBy === 1 ? "user" : "users"} with a similar taste`,
+    c.foundOn && `RECOMMENDED in a ${c.foundOn.site} ${c.foundOn.site === "YouTube" ? "video" : "post"}`,
     c.local && "LOCAL FAVOURITE, recommended by locals",
     c.featured && `FEATURED in ${c.featured.guide}`,
   ]

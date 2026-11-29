@@ -35,6 +35,8 @@ import { guessSearch, piecesMatch } from "@/lib/search";
 import { readSpots } from "@/lib/server/style";
 import { listFit, listServes, TAG_IDS, vibeClash, vibeOf } from "@/lib/server/list-tags";
 import { featuredToCheck } from "@/lib/server/engine";
+import { creatorLink } from "@/lib/server/feta-places";
+import { notionTags } from "@/lib/server/notion-sync";
 import { leftNotice, limitNotice, resetTime } from "@/lib/limits";
 import { scopeCounts, todayScope } from "@/lib/profile-scope";
 import { shareSafe } from "@/lib/share-safe";
@@ -707,6 +709,25 @@ async function main() {
     failed++;
     console.log(`✗ Banner: ${bannerFails.join(", ")}`);
   } else console.log("✓ The banner says a choice found nothing only when nothing shown serves it");
+  // The founder's Notion picks (29 Nov 2026): found on YouTube or Instagram
+  // comes after her own places and before local favourites and Google; a
+  // creator's link opens only that site's video or post; tags read clean.
+  const plainClub = { ...club, place: { ...club.place, id: "plain", displayName: { text: "Punchline" } }, local: false } as Candidate;
+  const creatorClub = { ...club, place: { ...club.place, id: "creator", displayName: { text: "The Joke Room" } }, local: false, foundOn: { site: "YouTube", url: "https://www.youtube.com/watch?v=abc123xyz" } } as Candidate;
+  const notionOrder = pickFrom(found([plainClub, club, creatorClub]), { room: 8, small: false, popularCap: 2 }).chosen.map((c) => c.candidate.place.id).slice(0, 3).join();
+  const notionFails = [
+    notionOrder !== "creator,club,plain" && `order ${notionOrder}`,
+    !creatorLink("YouTube", "https://www.youtube.com/shorts/dYUhlR0mIuM") && "a YouTube short is refused",
+    !creatorLink("Instagram", "https://www.instagram.com/reel/C1abcDEF/") && "an Instagram reel is refused",
+    creatorLink("YouTube", "https://www.youtube.com/@BingeAndRoam") && "a channel link is allowed",
+    creatorLink("YouTube", "javascript:alert(1)//youtube.com/watch?v=abcdef") && "a script link is allowed",
+    creatorLink("Instagram", "https://evil.example/instagram.com/p/abcdef") && "another site is allowed",
+    notionTags("South_Indian, dosa ,  filter coffee,dosa") .join() !== "south_indian,dosa,filter coffee" && `tags ${notionTags("South_Indian, dosa ,  filter coffee,dosa").join()}`,
+  ].filter(Boolean);
+  if (notionFails.length) {
+    failed++;
+    console.log(`✗ Notion picks: ${notionFails.join(", ")}`);
+  } else console.log("✓ Notion picks: found on YouTube comes before local favourites and Google, links and tags are safe");
   // The limit's reset in their own time, with "tomorrow" when it is
   // (tester, 23 Nov 2026: "more from 6:30 pm" at 9 pm in Lisbon).
   const at = (iso: string) => new Date(iso).getTime();
