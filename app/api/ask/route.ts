@@ -319,7 +319,10 @@ Write only plain words in "reply": never tags, code or tool calls; to look somet
   const onTripCard = (place?: string | null) => {
     const named = (place ?? "").toLowerCase().trim();
     if (!currentTrip || !named) return null;
-    return currentTrip.cities.find((c) => named.includes(c.name.toLowerCase()) || c.name.toLowerCase().includes(named)) ?? (currentTrip.title.toLowerCase().includes(named) || isCountryName(named) ? currentTrip.cities[0] : null);
+    // Only the trip's own country: another country ("10 days in Italy" on a
+    // Japan trip) is a new trip, not this card.
+    const ownCountry = isCountryName(named) && currentTrip.cities.some((c) => c.country.toLowerCase().trim() === named.split(",")[0].trim());
+    return currentTrip.cities.find((c) => named.includes(c.name.toLowerCase()) || c.name.toLowerCase().includes(named)) ?? (currentTrip.title.toLowerCase().includes(named) || ownCountry ? currentTrip.cities[0] : null);
   };
   const promisedTrip = !currentTrip && !!tripPlace && Math.max(...talk.slice(-6).map(tripDays)) >= 2 && !asked.length && !it && !parsed.outfit && !asksQuestion(reply) && awayFromHome(tripPlace);
   const wantsRoute =
