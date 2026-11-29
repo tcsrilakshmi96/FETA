@@ -52,6 +52,8 @@ export default function WhereSheet({ origin, onChange, onClose }: { origin: Orig
   const [off, setOff] = useState(false);
   // Cities matched what's typed, so areas were left out until they ask.
   const [areasToo, setAreasToo] = useState(false);
+  // What the last area search was for, so "Looking…" ends when it finds none.
+  const [areasFor, setAreasFor] = useState("");
 
   // Cities anywhere in the world (Feta's own list, free) and, from 3
   // letters, areas in this city (Google's suggestions, paid per few letters
@@ -69,6 +71,7 @@ export default function WhereSheet({ origin, onChange, onClose }: { origin: Orig
       if (!live) return;
       setCities(c.slice(0, 4));
       setAreas(a.slice(0, 5));
+      if (areasToo) setAreasFor(q);
     }, 300);
     return () => {
       live = false;
@@ -195,7 +198,7 @@ export default function WhereSheet({ origin, onChange, onClose }: { origin: Orig
                   <span className={styles.icon} aria-hidden="true">📍</span>
                   <span className={styles.text}>
                     <strong>Look for “{q}” in {city.name}</strong>
-                    <span>{areasToo ? "Looking…" : "An area or landmark there"}</span>
+                    <span>{!areasToo ? "An area or landmark there" : areasFor === q ? `No area by that name in ${city.name}` : "Looking…"}</span>
                   </span>
                 </button>
               </li>
