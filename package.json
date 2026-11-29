@@ -15,7 +15,8 @@
     "style-check": "node scripts/style-check.mjs",
     "live-check": "node scripts/live-check.mjs",
     "db-check": "node --env-file=.env.local scripts/db-check.mjs",
-    "sql-check": "node scripts/sql-check.mjs"
+    "sql-check": "node scripts/sql-check.mjs",
+    "sync-picks": "node --env-file=.env.local --conditions=react-server --import tsx scripts/sync-picks.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",
