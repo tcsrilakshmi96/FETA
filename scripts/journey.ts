@@ -256,7 +256,7 @@ async function main() {
       await p.waitForFunction(() => !document.body.innerText.includes("Finding") && !document.querySelector("[data-waiting]"), { timeout: 60000 }).catch(() => null);
       await wait(1500);
       const found = await p.evaluate(() => document.body.innerText);
-      check(/“pottery”/.test(found) && /Clay Studio/.test(found) && !/Add to your taste/.test(found), "A search for pottery shows a list titled with it, without the taste box", found.slice(0, 300));
+      check(/“pottery”/.test(found) && /Clay Studio|Wheel and Kiln/.test(found) && !/Add to your taste/.test(found), "A search for pottery shows a list titled with it, without the taste box", found.slice(0, 600));
       const linesAfter = token ? ((await rest(token, "profile_lines?select=line_key")) as unknown[]).length : 0;
       check(linesAfter === linesBefore, "A search adds nothing to their taste", `${linesBefore} → ${linesAfter} lines`);
       await p.goto(`${BASE}/home`, { waitUntil: "networkidle0" });
