@@ -312,13 +312,22 @@ Write only plain words in "reply": never tags, code or tool calls; to look somet
   // its hotels and day plans; audits, 25 Nov 2026), and never on a question
   // back to them.
   const tripPlace = parsed.trip?.place ?? null;
+  // A city on the trip being planned (or the trip's own country): its day
+  // plans belong on the trip card, never a new route (audit, 26 Nov 2026:
+  // "plan 2 days in Kyoto" on a Japan trip made a new route and could wipe
+  // its hotels and day plans; founder's yes, 29 Nov 2026).
+  const onTripCard = (place?: string | null) => {
+    const named = (place ?? "").toLowerCase().trim();
+    if (!currentTrip || !named) return null;
+    return currentTrip.cities.find((c) => named.includes(c.name.toLowerCase()) || c.name.toLowerCase().includes(named)) ?? (currentTrip.title.toLowerCase().includes(named) || isCountryName(named) ? currentTrip.cities[0] : null);
+  };
   const promisedTrip = !currentTrip && !!tripPlace && Math.max(...talk.slice(-6).map(tripDays)) >= 2 && !asked.length && !it && !parsed.outfit && !asksQuestion(reply) && awayFromHome(tripPlace);
   const wantsRoute =
     !parsed.why &&
     !parsed.route?.cities?.length &&
     (promisedTrip ||
     // Only once a place is named: a trip with no destination asks where first.
-    ((it && !!it.place && ((it.days ?? 1) > 3 || isCountryName(it.place) || ((it.days ?? 1) >= 2 && awayFromHome(it.place)))) ||
+    ((it && !!it.place && !onTripCard(it.place) && ((it.days ?? 1) > 3 || isCountryName(it.place) || ((it.days ?? 1) >= 2 && awayFromHome(it.place)))) ||
       (asked.length && tripLabel && isCountryName(asked[0].place ?? parsed.trip?.place ?? ""))));
   if (wantsRoute) {
     const route = await withCosts(db, "ask_trip_route", () => (askIs({ key: message, label: "trip route" }), routeFor(past, message, system))).catch((error) => {
@@ -362,12 +371,7 @@ Write only plain words in "reply": never tags, code or tool calls; to look somet
   }
   // Day plans for a city on the trip being planned belong on its card
   // (kept with the trip), not in a separate plan.
-  const askedPlace = (parsed.itinerary?.place ?? "").toLowerCase().trim();
-  const tripCity =
-    currentTrip && askedPlace
-      ? (currentTrip.cities.find((c) => askedPlace.includes(c.name.toLowerCase()) || c.name.toLowerCase().includes(askedPlace)) ??
-        (currentTrip.title.toLowerCase().includes(askedPlace) || isCountryName(askedPlace) ? currentTrip.cities[0] : null))
-      : null;
+  const tripCity = onTripCard(parsed.itinerary?.place);
   if (!tripId && currentTrip && tripCity) {
     tripId = currentTrip.id;
     reply = `Tap “plan days” under ${tripCity.name} on your trip card and I'll plan them stop by stop, near your hotel if you've chosen one.`;
