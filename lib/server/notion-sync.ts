@@ -150,7 +150,9 @@ export async function syncNotionEvents(db: SupabaseClient, opts: { limit?: numbe
 // is "📰 Featured in <site>" with the article's link; an "Other" pick whose
 // link is an Instagram post counts as Instagram. The database keeps a booking
 // or review site from ever being a "Featured in".
-export function listSource(source: string, link: string, who: string): { source: "local" | "creator" | "featured"; found_on?: string; link?: string } {
+export function listSource(source: string, link: string, who: string): { source: "local" | "creator" | "featured" | "founder"; found_on?: string; link?: string } {
+  // Her own ★ place: only its checked facts are added (sync_notion_places).
+  if (source === "My places") return { source: "founder" };
   if (source === "Reddit") return { source: "local" };
   if (source === "YouTube" || source === "Instagram") return { source: "creator", found_on: source, link };
   if (/^https:\/\/(www\.)?instagram\.com\/(p|reel|reels)\//.test(link)) return { source: "creator", found_on: "Instagram", link };
@@ -216,7 +218,7 @@ export async function syncNotionPlaces(db: SupabaseClient, opts: { city?: string
       wait("no tags yet", name);
       continue;
     }
-    if (source !== "YouTube" && source !== "Instagram" && source !== "Reddit" && source !== "Other") {
+    if (source !== "YouTube" && source !== "Instagram" && source !== "Reddit" && source !== "Other" && source !== "My places") {
       wait(`source ${source || "empty"} (not copied yet)`, name);
       continue;
     }

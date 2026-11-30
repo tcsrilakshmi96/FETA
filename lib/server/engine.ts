@@ -910,7 +910,7 @@ async function fetaCandidates(ctx: {
   const open = (list: typeof curated) => list.filter((f) => !ctx.exclude.has(f.placeId) && !known.has(f.placeId));
   const chosen = ctx.intents.filter((i) => i.explicit);
   const listsCover = chosen.length > 0 && chosen.every((i) => fitting.filter((f) => known.has(f.placeId) && listServes(f, [i]).length > 0).length >= 2);
-  const fromData = [...byFit(creators.filter((f) => known.has(f.placeId))), ...byFit(locals.filter((f) => known.has(f.placeId))), ...byFit(listed.filter((f) => known.has(f.placeId)))].slice(0, FROM_DATA);
+  const fromData = [...byFit(founder.filter((f) => known.has(f.placeId))), ...byFit(creators.filter((f) => known.has(f.placeId))), ...byFit(locals.filter((f) => known.has(f.placeId))), ...byFit(listed.filter((f) => known.has(f.placeId)))].slice(0, FROM_DATA);
   const lookups = [
     ...byFit(open(founder)).slice(0, FETA_LOOKUPS),
     ...[...byFit(open(creators)), ...byFit(open(locals)), ...byFit(open(listed))].slice(0, LOCAL_LOOKUPS),
