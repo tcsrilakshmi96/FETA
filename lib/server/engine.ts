@@ -16,7 +16,7 @@ import { featuredFor } from "@/lib/server/featured";
 import { guideEventsFor } from "@/lib/server/guide-events";
 import { feedEvents } from "@/lib/server/event-feeds";
 import { notionEventLists, notionEventsFor } from "@/lib/server/notion-events";
-import { cityCalendar, eventLinkLands, eventPasses, findEvents, findVenue, isPage, personalizeEvents, siteName, type EventSpan, type FoundEvent } from "@/lib/server/events";
+import { cityCalendar, eventLinkLands, eventOver, eventPasses, findEvents, findVenue, isPage, personalizeEvents, siteName, type EventSpan, type FoundEvent } from "@/lib/server/events";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { listFit, listServes, vibeClash, vibeOf } from "@/lib/server/list-tags";
 import {
@@ -583,6 +583,9 @@ async function showStored(
 }
 
 function eventStillOn(e: EventInfo, when: When, city: City) {
+  // "Next live music" is up to two weeks ahead, past the usual window: it
+  // stays while it hasn't happened yet.
+  if (e.next) return isPage(e.url) && !eventOver(e, city.timeZone);
   return eventPasses({ ...e, minPrice: null, because: "", verdict: "Good if you're nearby" }, { when: e.ahead ? "week" : when, timeZone: city.timeZone, maxSpend: null });
 }
 
