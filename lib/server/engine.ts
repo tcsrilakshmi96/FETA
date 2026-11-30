@@ -132,12 +132,13 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
   const only = body.only ?? (body.search && body.note?.trim() ? "asked" : undefined);
   const db = userDb(token);
   timingStart();
-  const userId = await userIdFor(db, token);
-  stamp("signed in")
+  // Read at the same time, not one after another (30 Nov 2026: each read
+  // was a round trip to the database): who they are, their taste, what
+  // they've saved or skipped, and today's budget (used further down).
+  const budgetEarly = budgetToday(db);
+  const [userId, [taste, actionsRes]] = await Promise.all([userIdFor(db, token), Promise.all([loadTaste(db, body.trip), db.from("pick_actions").select("place_id, action")])]);
+  stamp("signed in, taste loaded");
   if (!userId) return json({ error: "Not signed in" }, 401);
-
-  const [taste, actionsRes] = await Promise.all([loadTaste(db, body.trip), db.from("pick_actions").select("place_id, action")]);
-  stamp("taste loaded");
   const answers = taste.answers;
   const exclude = new Set((actionsRes.data ?? []).map((r) => r.place_id as string));
   // Places they've been to, saved or skipped never come back as picks, the
@@ -255,7 +256,7 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
   // 2. Daily cost limits: searches, and today's estimated spend (costs.ts;
   //    the founder can change them in Vercel without a code change).
   stamp("kept sets checked");
-  const budget = await budgetToday(db);
+  const budget = await budgetEarly;
   timingForTest(!!budget.test);
   stamp("budget read");
   if (budget.left <= 0 || budget.over) {
