@@ -232,16 +232,17 @@ export async function fetchFetaPicks(origin: Origin, when: When): Promise<PicksR
 // Home only says "Feta Picks in <city>" when there are some. Read from
 // Feta's own list: no Google call, free. Asked each time Home shows, so
 // kept in memory while the app is open.
-const hasPicks = new Map<string, Promise<boolean>>();
+const hasPicks = new Map<string, Promise<number>>();
 
-export function hasFetaPicks(cityId: string): Promise<boolean> {
+// How many of her ★ places the city has (0: none).
+export function fetaPicksCount(cityId: string): Promise<number> {
   if (!hasPicks.has(cityId)) {
     hasPicks.set(
       cityId,
       (async () => {
         await currentUserId(); // the list is readable once signed in
         const { count } = await supabase().from("founder_places").select("place_id", { count: "exact", head: true }).eq("city_id", cityId).eq("active", true).eq("source", "founder");
-        return (count ?? 0) > 0;
+        return count ?? 0;
       })(),
     );
   }

@@ -2,16 +2,36 @@
 
 import { useEffect, useRef, useState } from "react";
 import TopPill, { pillWidth, type PillPart } from "@/components/TopPill";
-import { hasFetaPicks } from "@/lib/picks-client";
+import { fetaPicksCount } from "@/lib/picks-client";
 import styles from "./FetaStar.module.css";
 
 // "★ Feta Picks near you" on Home (founder, 16 Nov 2026): a star next to
-// the round You button. Every time Home shows (founder, 17 Nov 2026: once a
-// day "is going unnoticed"), when the city has Feta Picks, the pill at the
-// top says so and the star flies out of it into its button. The star
-// pulses until it's first opened. Nothing is checked on Google until it's
-// tapped.
+// the round You button. When the city has Feta Picks, the pill at the top
+// says so and the star flies out of it into its button: once a visit until
+// it's first opened, then only when the city has more of her places than
+// when they last opened it (tester, 30 Nov 2026: "the pop over comes again
+// and again although there's nothing new"; before, every time Home showed).
+// The star pulses until it's first opened. Nothing is checked on Google
+// until it's tapped.
 const SEEN_KEY = "feta.starSeen"; // opened at least once
+const countKey = (cityId: string) => `feta.starCount.${cityId}`; // how many there were when last opened
+const shownKey = (cityId: string) => `feta.starShown.${cityId}`; // shown this visit (session)
+
+function readSession(key: string) {
+  try {
+    return sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeSession(key: string) {
+  try {
+    sessionStorage.setItem(key, "1");
+  } catch {
+    // Shown again next time, that's all.
+  }
+}
 
 function read(key: string) {
   try {
@@ -46,8 +66,11 @@ export default function FetaStar({ cityId, cityName, onOpen }: { cityId: string;
     let live = true;
     const timers: number[] = [];
     const later = (ms: number, f: () => void) => timers.push(window.setTimeout(() => live && f(), ms));
-    hasFetaPicks(cityId).then((yes) => {
-      if (!yes || !live) return;
+    fetaPicksCount(cityId).then((count) => {
+      if (!count || !live || readSession(shownKey(cityId))) return;
+      const opened = read(SEEN_KEY) === "1";
+      if (opened && count <= Number(read(countKey(cityId)) ?? 0)) return;
+      writeSession(shownKey(cityId));
       later(900, () => {
         setAway(true);
         setPill("open");
@@ -91,6 +114,7 @@ export default function FetaStar({ cityId, cityName, onOpen }: { cityId: string;
 
   function open() {
     write(SEEN_KEY, "1");
+    fetaPicksCount(cityId).then((count) => write(countKey(cityId), String(count)));
     setSeen(true);
     onOpen();
   }
