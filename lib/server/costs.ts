@@ -264,7 +264,7 @@ const SET_INR = 100;
 // whichever runs out first: their searches, their spend, or their pool's
 // (real people's, or test accounts'). If it can't be read, paid work stops
 // rather than running with no limit.
-export async function budgetToday(db: SupabaseClient): Promise<{ over: boolean; left: number }> {
+export async function budgetToday(db: SupabaseClient): Promise<{ over: boolean; left: number; test?: boolean }> {
   const { data, error } = await db.rpc("budget_today");
   if (error || !data) {
     console.error("budget check", error?.message);
@@ -277,7 +277,7 @@ export async function budgetToday(db: SupabaseClient): Promise<{ over: boolean; 
     0,
     Math.min(USER_DAILY_LIMIT - b.searches_mine, DAILY_LIMIT - b.searches, Math.floor((mine - Number(b.mine)) / perSet), Math.floor((pool - Number(b.pool)) / SET_INR)),
   );
-  return { over: Number(b.pool) >= pool || Number(b.mine) >= mine, left };
+  return { over: Number(b.pool) >= pool || Number(b.mine) >= mine, left, test: b.is_test };
 }
 
 export async function overBudget(db: SupabaseClient): Promise<boolean> {

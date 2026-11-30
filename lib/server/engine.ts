@@ -11,7 +11,7 @@ import { becauseFor, curate, eventsFirst, pickFrom, type Curated, type CurateRes
 import { allIntents, intentWords, plainText, type Intent } from "@/lib/server/intents";
 import { inSentence, learnedKey, readTaste } from "@/lib/server/taste-reader";
 import { founderPlacesNear, listPlacesById } from "@/lib/server/feta-places";
-import { stamp, timingStart } from "@/lib/server/timing";
+import { stamp, timingForTest, timingStart, timingSteps } from "@/lib/server/timing";
 import { featuredFor } from "@/lib/server/featured";
 import { guideEventsFor } from "@/lib/server/guide-events";
 import { feedEvents } from "@/lib/server/event-feeds";
@@ -111,7 +111,8 @@ const MEALS = ["breakfast", "brunch", "lunch", "dinner"] as const;
 type Reply = { picks: Pick[]; spares?: Pick[]; banner?: string; notice?: string; left?: number; limited?: boolean; eventsComing?: boolean };
 
 function json(body: Reply | { error: string }, status = 200) {
-  return Response.json(body, { status });
+  const timing = timingSteps();
+  return Response.json(timing ? { ...body, timing } : body, { status });
 }
 
 // The picks engine, shared by Picks (/api/picks) and Ask Feta (/api/ask).
@@ -255,6 +256,7 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
   //    the founder can change them in Vercel without a code change).
   stamp("kept sets checked");
   const budget = await budgetToday(db);
+  timingForTest(!!budget.test);
   stamp("budget read");
   if (budget.left <= 0 || budget.over) {
     // The set just checked is shown as it is, never checked a second time
