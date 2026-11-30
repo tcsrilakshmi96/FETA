@@ -364,7 +364,20 @@ export function somewhereToGo(place: Place, category: Category, ok: { foodDrinkO
   if (/_store$/.test(place.primaryType ?? "")) return false;
   if (isMainlyFoodOrDrink(place) && !ok.drinkOk?.(place) && (isMainlyBar(place) || !ok.foodDrinkOk?.(place))) return false;
   if (!place.primaryType && !ok.untypedOk?.(place)) return false;
+  if (hostVenue(place)) return false;
   return true;
+}
+
+// A place that only hosts things (a stadium, an amphitheatre, a cultural
+// centre, a theatre or concert hall): on its own it says nothing, so in
+// Things to do it never shows as a place, only through what's on there
+// (tester, 30 Nov 2026: "why are these shown to me instead of what is
+// happening there?", Sri Kanteerava Stadium for sports to play, UB City
+// Amphitheatre and Alliance Française for art).
+const HOST_TYPES = /^(stadium|arena|amphitheatre|event_venue|convention_center|auditorium|cultural_center|performing_arts_theater|concert_hall|opera_house|philharmonic_hall)$/;
+const HOST_WORDS = /\b(stadium|arena|amphitheat(re|er)|auditorium|convention (centre|center)|exhibition (centre|center)|cultural (centre|center)|concert hall|opera house|alliance fran[cç]aise|goethe[- ]institut|max mueller bhavan|ranga ?shankara|ravindra kalakshetra)\b/i;
+export function hostVenue(place: Place) {
+  return HOST_TYPES.test(place.primaryType ?? "") || HOST_WORDS.test(place.displayName?.text ?? "");
 }
 export const notANightOut = (place: Place) => !somewhereToGo(place, "food_drinks");
 

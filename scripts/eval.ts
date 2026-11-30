@@ -20,7 +20,7 @@ import { becauseFor, curate, eventsFirst, KIND_MAX, listOrder, namedPlace, pickF
 import { cityCalendar, eventOver, eventPasses, landsOnSame, searchChip } from "@/lib/server/events";
 import { allIntents, planSearches, servesLabels, type Intent } from "@/lib/server/intents";
 import { nearestFirst } from "@/lib/nearest";
-import { applyHardFilters, somewhereToGo, trustedRating, rulesBroken, dietOk, mainlyAvoided, notANightOut, distanceLimitKm, TRIP_OUT_KM, kindOf, mainlyMeat, mainlyNonVeg, popularCap, POPULAR_REVIEWS, weeklyHours, openTonight, type Candidate, type Category, type Pick, type Taste, type Tweak, type When } from "@/lib/server/picks";
+import { applyHardFilters, hostVenue, somewhereToGo, trustedRating, rulesBroken, dietOk, mainlyAvoided, notANightOut, distanceLimitKm, TRIP_OUT_KM, kindOf, mainlyMeat, mainlyNonVeg, popularCap, POPULAR_REVIEWS, weeklyHours, openTonight, type Candidate, type Category, type Pick, type Taste, type Tweak, type When } from "@/lib/server/picks";
 import { planEvenings } from "@/lib/plan";
 import { planIsOver, planNight, roomForOne, type NightPlace } from "@/lib/night-plan";
 import { CATALOGUE, fakeDetails } from "@/lib/server/fake-places";
@@ -1085,6 +1085,8 @@ async function main() {
       ((o) => o[0].index !== 2 || o[1].index !== 1 || o[2].index !== 0)(listOrder([{ km: 1, intents: [] }, { km: 3, intents: ["a"] }, { km: 9, intents: ["a", "b"] }] as unknown as Candidate[], [])) && "list places without Gemini aren't ordered by fit, then distance",
       // Live music in Things to do is events only: a venue with nothing on says nothing (founder, 30 Nov 2026); comedy clubs have shows most nights
       (!INTEREST_SEARCH.live_music.eventsOnly || INTEREST_SEARCH.comedy.eventsOnly) && "live music venues are searched in Things to do (or comedy clubs aren't)",
+      // A place that only hosts things isn't a thing to do on its own (tester, 30 Nov 2026)
+      ((v) => !v({ id: "a", displayName: { text: "Sri Kanteerava Stadium" }, primaryType: "stadium" }) || !v({ id: "b", displayName: { text: "UB City (Amphitheatre)" }, primaryType: "tourist_attraction" }) || !v({ id: "c", displayName: { text: "Alliance Française de Bangalore" }, primaryType: "school" }) || v({ id: "d", displayName: { text: "Smash Pickleball" }, primaryType: "sports_complex" }) || v({ id: "e", displayName: { text: "Clay Station" }, primaryType: "art_studio" }))(hostVenue) && "a stadium, amphitheatre or cultural centre shows as a thing to do (or a court or studio doesn't)",
       // Feta Picks match the vibe too (founder, 24 Nov 2026; user test: Barbara)
       !vibeClash({ tags: ["casual", "lebanese", "mezze"] }, vibeOf({ own: ["quiet, elegant places, nothing loud"] })) && "a casual chain is a Feta Pick for someone who said elegant",
       !vibeClash({ tags: ["buzzing", "cocktails"] }, vibeOf({ own: ["quiet, elegant places, nothing loud"] })) && "a buzzing bar is a Feta Pick for someone who said quiet",
