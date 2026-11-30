@@ -78,8 +78,6 @@ export type Curated = { looked: Candidate[]; mark: (c: Candidate) => Candidate |
 // product yet"): a choice that this many list places already serve isn't
 // searched on Google this set.
 const LIST_ENOUGH = 2;
-// A set's worth of list places for what they chose: no Google search.
-const LISTS_FILL = 8;
 
 // Found, filtered and ranked; pickFrom keeps the promise once the number
 // of places to show is known (events may take some spots).
@@ -111,12 +109,16 @@ export async function curate(input: CurateInput): Promise<CurateResult> {
   const fromLists = intents.filter((i) => i.def.types && !NOW.includes(i.source) && onLists(i) >= LIST_ENOUGH);
   // Google is the last resort (founder, 30 Nov 2026: "google search i want to
   // keep as the last resort"): a choice her lists already serve isn't
-  // searched (above), and when they serve every choice with a set's worth of
-  // places between them, nothing else is either (no "popular nearby"). A
-  // typed search and a day plan (sights, breakfast) search as before.
+  // searched (above), and when they serve every choice, nothing else is
+  // either: "popular nearby" can't fill a set for someone who has shared
+  // anything (no filler), so it would only cost time. A typed search and a
+  // day plan (sights, breakfast) search as before.
   const chosen = intents.filter((i) => i.explicit && i.def.types);
-  const listsFill = !input.search && !input.dayPlan && chosen.length > 0 && chosen.every((i) => fromLists.includes(i)) && listed.filter((c) => chosen.some((i) => listMatch(c.place, i, false))).length >= LISTS_FILL;
-  const planned = planSearches(intents.filter((i) => !fromLists.includes(i)), { category, when, max: input.searches, searchedBefore: input.searchedBefore });
+  const listsFill = !input.search && !input.dayPlan && chosen.length > 0 && chosen.every((i) => fromLists.includes(i));
+  // Live music and comedy in Things to do are events only: no venue search
+  // (catalog.ts), unless typed in Search, which searches as typed.
+  const venueless = (i: Intent) => category === "experiences" && !input.search && !!i.def.eventsOnly;
+  const planned = planSearches(intents.filter((i) => !fromLists.includes(i) && !venueless(i)), { category, when, max: input.searches, searchedBefore: input.searchedBefore });
   const plan = listsFill ? { ...planned, broad: false } : planned;
   // Everything looked for this set: what Google searched, and every choice
   // a list place is (by its Google type). Each place is matched against all
@@ -187,10 +189,19 @@ export async function curate(input: CurateInput): Promise<CurateResult> {
   // 4. Rank. Places Gemini says are mainly meat or fish leave the pool for
   // vegetarians; what Gemini says a place "serves" confirms (never adds to)
   // what it matched.
-  let ranked = pool.length ? await chooseWithGemini({ candidates: pool, taste, city, category, when, tweaks: input.tweaks, note: input.note, intents: looked, dayPlan: input.dayPlan }).catch((error) => {
-    console.error(error);
-    return [] as Ranked[];
-  }) : [];
+  // A set made only of her list places shown from their own data needs no
+  // Gemini (founder, 30 Nov 2026: "I want the picks to be instant"): they're
+  // ordered by how many of their choices each one is, then nearest, and the
+  // reasons are Feta's own ("Because you love Mexican food").
+  const fromDataOnly = pool.length > 0 && !input.search && pool.every((c) => c.place.feta);
+  let ranked = fromDataOnly
+    ? listOrder(pool, looked)
+    : pool.length
+      ? await chooseWithGemini({ candidates: pool, taste, city, category, when, tweaks: input.tweaks, note: input.note, intents: looked, dayPlan: input.dayPlan }).catch((error) => {
+          console.error(error);
+          return [] as Ranked[];
+        })
+      : [];
   const nonVeg = new Set((ranked as { nonVeg?: string[] }).nonVeg ?? []);
   if (nonVeg.size) {
     const kept = pool.filter((c) => !nonVeg.has(c.place.id));
@@ -207,6 +218,16 @@ export async function curate(input: CurateInput): Promise<CurateResult> {
   }
 
   return { pool, ranked, intents: looked, fromLists: fromLists.map((i) => i.id), drops, ...(namedCandidate ? { named: namedCandidate } : {}) };
+}
+
+// List places in order without Gemini: the most of what they chose first
+// (what they asked for right now counts double), then the nearest.
+export function listOrder(pool: Candidate[], looked: Intent[]): Ranked[] {
+  const weight = (c: Candidate) => (c.intents ?? []).reduce((n, id) => n + (looked.some((i) => i.id === id && NOW.includes(i.source)) ? 2 : 1), 0);
+  return pool
+    .map((c, index) => ({ c, index }))
+    .sort((a, b) => weight(b.c) - weight(a.c) || a.c.km - b.c.km)
+    .map(({ index }) => ({ index, because: "", verdict: "Good if you're nearby" as const }));
 }
 
 // The place they searched for by name, if what they typed is its name (or

@@ -30,6 +30,10 @@ export type SearchDef = {
   alcohol?: boolean;
   ahead?: boolean; // booked ahead (a class, a tasting, a hike): its events are looked for across the coming week
   far?: boolean; // worth a trip out (a hike, horse riding): at the weekend, up to a day trip away, said on the card
+  // In Things to do it's shown as events only (founder, 30 Nov 2026: a venue
+  // with nothing on says nothing): no venue search, and when none is on, the
+  // next one in her events is shown instead.
+  eventsOnly?: boolean;
 };
 
 const ASIAN = /asian/;
@@ -58,7 +62,7 @@ export const CUISINE_SEARCH: Record<string, SearchDef> = {
 
 export const INTEREST_SEARCH: Record<string, SearchDef> = {
   karaoke: { searches: ["karaoke bar", "karaoke"], types: /karaoke/, foodDrink: true },
-  live_music: { searches: ["live music venue", "live music bar", "jazz bar"], types: /live_music|concert|music_venue|jazz/, foodDrink: true },
+  live_music: { searches: ["live music venue", "live music bar", "jazz bar"], types: /live_music|concert|music_venue|jazz/, foodDrink: true, eventsOnly: true },
   comedy: { searches: ["stand-up comedy club", "comedy show"], types: /comedy/, foodDrink: true },
   rooftops: { searches: ["rooftop bar", "rooftop lounge"], soberSearches: ["rooftop restaurant", "rooftop cafe"], drinkPlace: true },
   board_games: { searches: ["board game cafe", "board games bar"], types: /board_game|game_cafe/, foodDrink: true },

@@ -3,7 +3,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { distanceKm, type City } from "@/lib/cities";
 import { cityById } from "@/lib/server/cities";
-import { serverWriteKey } from "@/lib/server/costs";
+import { later, serverWriteKey } from "@/lib/server/costs";
 import { listPlace, type ListFacts } from "@/lib/server/list-place";
 import { placeLocation, type Place } from "@/lib/server/places";
 import { tooFar, type FoundOn, type Kind, type Taste } from "@/lib/server/picks";
@@ -45,11 +45,14 @@ export async function founderPlacesNear(db: SupabaseClient, opts: { city: City; 
   // search (audit, 24 Nov 2026: up to ₹17 a search for places gone from Google).
   const age = (r: { located_at: string | null }) => (r.located_at ? Date.now() - new Date(r.located_at).getTime() : Infinity);
   const due = rows.filter((r) => (r.lat === null ? age(r) > RETRY_MS : age(r) > DUE_MS)).slice(0, LOCATE_AT_ONCE);
-  if (due.length) {
-    const tried = await Promise.all(due.map(async (r) => ({ r, at: await placeLocation(r.place_id).catch(() => null) })));
-    for (const { r, at } of tried) if (at) Object.assign(r, { lat: at.lat, lng: at.lng });
-    await db.rpc("locate_founder_places", { p_key: serverWriteKey(), p_places: tried.map(({ r, at }) => ({ place_id: r.place_id, ...(at ?? {}) })) });
-  }
+  // Looked up after the reply (founder, 30 Nov 2026: picks must be instant):
+  // a place still without a location is left out this once, and one due a
+  // refresh is shown where it was.
+  if (due.length)
+    later(async () => {
+      const tried = await Promise.all(due.map(async (r) => ({ r, at: await placeLocation(r.place_id).catch(() => null) })));
+      await db.rpc("locate_founder_places", { p_key: serverWriteKey(), p_places: tried.map(({ r, at }) => ({ place_id: r.place_id, ...(at ?? {}) })) });
+    });
   return rows
     .filter((r) => r.lat !== null && r.lng !== null)
     .map((r) => ({ placeId: r.place_id as string, name: (r.name as string) ?? "", note: (r.note as string) ?? "", tags: (r.tags as string[] | null) ?? [], kind: r.kind as Kind, local: r.source === "local", ...(r.source === "creator" && creatorLink(r.found_on, r.link) ? { foundOn: { site: r.found_on as FoundOn["site"], url: r.link as string } } : {}), ...(r.source === "featured" && typeof r.link === "string" && /^https:\/\//.test(r.link) && r.found_on ? { featuredIn: { guide: r.found_on as string, url: r.link } } : {}), km: distanceKm(opts.origin, { lat: r.lat as number, lng: r.lng as number }), ...(r.notion_id ? { place: listPlace(r as unknown as ListFacts, opts.city) } : {}) }))

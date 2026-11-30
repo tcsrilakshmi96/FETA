@@ -32,7 +32,8 @@ export function lovedLabel(n?: number) {
 // from), featured in a city guide (the link is in its details), or an event
 // found on one of the city's sites from her list (founder, 22 Nov 2026), or a
 // creator's video or post (founder, 29 Nov 2026: "found on youtube"; the link is in its details).
-export function curatedLabel(p: { lovedBy?: number; local?: boolean; foundOn?: { site: string }; featured?: { guide: string }; event?: { site: string; fromList?: boolean } }) {
+export function curatedLabel(p: { lovedBy?: number; local?: boolean; foundOn?: { site: string }; featured?: { guide: string }; event?: { site: string; fromList?: boolean; next?: string } }) {
+  if (p.event?.next) return `Next ${p.event.next}`;
   if (p.event?.fromList) return `📍 Found on ${p.event.site} · Feta's guide list`;
   if (p.foundOn) return `▶ Found on ${p.foundOn.site}`;
   return lovedLabel(p.lovedBy) ?? (p.local ? "📍 Local favourite" : p.featured ? `📰 Featured in ${p.featured.guide}` : null);

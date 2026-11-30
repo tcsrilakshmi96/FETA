@@ -17,7 +17,9 @@ export type NotionEvent = FoundEvent & { tags: string[] };
 const memo = new Map<string, { at: number; events: NotionEvent[] }>();
 const MINUTES = 60 * 1000;
 
-// This city's events still on in the coming week.
+// This city's events still on in the coming two weeks (the second week for
+// "next live music on …" when nothing of a kind is on in its window).
+const inDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 export async function notionEventsFor(db: SupabaseClient, city: City): Promise<NotionEvent[]> {
   const cal = cityCalendar(city.timeZone);
   const key = `${city.id}|${cal.today}`;
@@ -25,9 +27,9 @@ export async function notionEventsFor(db: SupabaseClient, city: City): Promise<N
   if (hit && Date.now() - hit.at < 10 * MINUTES) return hit.events;
   const { data, error } = await db
     .from("notion_events")
-    .select("title, venue_name, area, event_date, end_date, start_time, price_text, min_price, url, tags")
+    .select("title, venue_name, area, event_date, end_date, start_time, price_text, min_price, url, tags, lat, lng, picture")
     .eq("city_id", city.id)
-    .lte("event_date", cal.week[cal.week.length - 1])
+    .lte("event_date", inDays(cal.today, 14))
     .or(`end_date.gte.${cal.today},event_date.gte.${cal.today}`)
     .limit(500);
   if (error) {
@@ -45,12 +47,15 @@ export async function notionEventsFor(db: SupabaseClient, city: City): Promise<N
       minPrice: r.min_price === null || r.min_price === undefined ? null : Number(r.min_price),
       url: r.url as string,
       fromList: true,
+      notion: true,
+      ...(typeof r.lat === "number" && typeof r.lng === "number" ? { pin: { lat: r.lat, lng: r.lng } } : {}),
+      ...(r.picture ? { picture: r.picture as string } : {}),
       tags: (r.tags as string[]) ?? [],
     }))
     .filter((e) => isPage(e.url));
   memo.set(key, { at: Date.now(), events });
   // Kept like searched events, so a share of one can be checked as found by Feta.
-  if (events.length) await saveEventsCache(db, `${city.id}|events|notion|${cal.today}`, events.map((e) => ({ ...e, tags: undefined })), "", 24);
+  if (events.length) await saveEventsCache(db, `${city.id}|events|notion|${cal.today}`, events.map((e) => ({ ...e, tags: undefined, notion: undefined, pin: undefined, picture: undefined })), "", 24);
   return events;
 }
 

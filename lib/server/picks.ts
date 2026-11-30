@@ -94,6 +94,9 @@ export type EventInfo = {
   distanceKm?: number;
   ahead?: boolean; // found across the coming week (booked ahead: a class, a tasting, a hike)
   fromList?: boolean; // found on one of the city's sites from her list
+  pin?: { lat: number; lng: number }; // from her Notion map pin
+  picture?: string; // the event's own picture (her Notion events)
+  next?: string; // shown as the next one of this kind ("live music"), as none is on in its window
 };
 
 // Saved per set: place IDs and Feta's own words only (plus event listings).
@@ -962,7 +965,9 @@ export function buildEventPick(
   const chips = [eventWhen(e, opts.today), e.priceText && `${e.priceText}${maxSpend !== null && /\d/.test(e.priceText) ? " ✓" : ""}`, km !== undefined && `${formatDistance(km, opts.city.country)}${km <= limit ? " ✓" : " away"}`].filter(Boolean) as string[];
   const destination = e.venuePlaceId
     ? `destination=${encodeURIComponent(e.venueName)}&destination_place_id=${e.venuePlaceId}`
-    : `destination=${encodeURIComponent(`${e.venueName}, ${opts.city.name}`)}`;
+    : e.pin
+      ? `destination=${e.pin.lat},${e.pin.lng}`
+      : `destination=${encodeURIComponent(`${e.venueName}, ${opts.city.name}`)}`;
   // The venue's own cover photo: a visitor's photo is often their dinner,
   // not the stage (tester, 22 Nov 2026: a food plate on a concert card).
   const best = opts.venue?.photos?.[0];
@@ -979,9 +984,9 @@ export function buildEventPick(
     book: { label: eventLinkLabel(e.site), url: e.url },
     naverUri: naverSearch(e.venueName, opts.city),
     country: opts.city.country,
-    photo: lazyPhoto(opts.photo, best?.name, credit),
-    lat: opts.venue?.location?.latitude,
-    lng: opts.venue?.location?.longitude,
+    photo: e.picture ? { uri: e.picture, credit: "Their website" } : lazyPhoto(opts.photo, best?.name, credit),
+    lat: opts.venue?.location?.latitude ?? e.pin?.lat,
+    lng: opts.venue?.location?.longitude ?? e.pin?.lng,
   };
 }
 

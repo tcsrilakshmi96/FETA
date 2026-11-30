@@ -56,7 +56,9 @@ const REUSE_HOURS: Record<When, number> = { tonight: 3, weekend: 12 };
 // (one web search, about 11 s, then the venues); testers found 20 s too
 // slow, and 15 s still too slow (26 Nov 2026). Events that come later join
 // the list from the phone's second ask, so the places don't wait long.
-const EVENTS_WAIT_MS = 8000;
+// 2 s since 30 Nov 2026 ("I want the picks to be instant"): her Notion
+// events come back in well under that; a web search joins from the second ask.
+const EVENTS_WAIT_MS = 2000;
 const EVENT_SEARCHES = 2;
 
 type Body = {
@@ -443,7 +445,15 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
   // Said plainly when something they asked for found nothing that fits.
   // "No quiet upscale bars near you today." (user test, 24 Nov 2026: "No
   // Upscale Quiet Bars near you that fits today.")
-  const missing = result.missing.length ? `No ${listOf(result.missing.map((i) => (i.source === "cuisine" || i.source === "typed" || i.source === "asked" ? i.label : inSentence(i.label))))} near you ${whenText}.` : null;
+  // Live music and comedy in Things to do are events only: with none on,
+  // the banner says so, and points to the next one when there is one.
+  const eventsOnly = body.category === "experiences" && !body.search ? eventKinds.filter((i) => i.def.eventsOnly && !events.some((e) => e.stored.serves?.includes(i.id) && !e.stored.event.next)) : [];
+  const nextLine = eventsOnly.length
+    ? eventsOnly.map((i) => (events.some((e) => e.stored.serves?.includes(i.id)) ? `No ${inSentence(i.label)} on ${whenText}; here's the next one.` : `No ${inSentence(i.label)} on ${whenText} or coming up in Feta's events yet.`)).join(" ")
+    : null;
+  const missingNow = result.missing.filter((i) => !eventsOnly.includes(i));
+  const missingText = missingNow.length ? `No ${listOf(missingNow.map((i) => (i.source === "cuisine" || i.source === "typed" || i.source === "asked" ? i.label : inSentence(i.label))))} near you ${whenText}.` : null;
+  const missing = [missingText, nextLine].filter(Boolean).join(" ") || null;
   // A search for one place by name needs no "only 1 fits".
   const banner = body.search
     ? found.named && shownTotal === 1
@@ -452,7 +462,7 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
         ? `Only ${shownTotal} ${shownTotal === 1 ? "place" : "places"} for “${note}” ${shownTotal === 1 ? "fits" : "fit"} you here ${whenText}.`
         : missing
     : short
-      ? `Only ${shownTotal} ${shownTotal === 1 ? "place" : "places"} really ${shownTotal === 1 ? "fits" : "fit"} you here ${whenText}. No weak filler.`
+      ? `Only ${shownTotal} ${shownTotal === 1 ? "place" : "places"} really ${shownTotal === 1 ? "fits" : "fit"} you here ${whenText}. No weak filler.${nextLine ? ` ${nextLine}` : ""}`
       : missing;
 
   const { data: inserted } = await db.from("pick_sets").insert({
@@ -685,17 +695,34 @@ async function eventPicks(ctx: {
       }
     }
   }
+  // A kind shown as events only (live music, comedy) with nothing on in its
+  // window: the next one in her events in the coming two weeks, said so on
+  // the card (founder, 30 Nov 2026: "say the closest live music is this day").
+  const onIn = new Set(turns.map((t) => t.intent));
+  const nextUp = kinds
+    .filter((i): i is Intent => !!i?.def.eventsOnly && !onIn.has(i))
+    .flatMap((intent) => {
+      const e = notion
+        .filter((n) => n.date > cal.today && listServes({ name: n.title, tags: n.tags }, [intent]).length > 0 && !ctx.exclude.has(`event:${n.url}`) && (maxSpend === null || n.minPrice === null || n.minPrice <= maxSpend))
+        .sort((a, b) => a.date.localeCompare(b.date))[0];
+      return e ? [{ e, intent, span: "week" as EventSpan, searchHtml: "", next: inSentence(intent.label) }] : [];
+    });
   // Each venue is looked up on Google Maps (about ₹1.7), only for as many
   // as could be shown.
-  const fresh = turns.slice(0, Math.max(ctx.need, 2));
+  const fresh: { e: FoundEvent; intent: Intent | null; span: EventSpan; searchHtml: string; next?: string }[] = [...turns.slice(0, Math.max(ctx.need, 2)), ...nextUp];
   // A hike or an adventure may be a trip out (founder, 21 Nov 2026): the card says so.
   // Its link must open (tester, 22 Nov 2026: a Melbourne ticket link didn't
   // resolve); only the answer is read, never the page. The sites never to
   // be scraped aren't touched at all.
   const opens = (url: string) => (/district\.in|bookmyshow|meetup\.com|zomato|swiggy|insider\.in/.test(url) ? Promise.resolve(true) : eventLinkLands(url, 4000));
+  // Her Notion events were checked by her verifier: their link isn't tried
+  // again, and one with a map pin needs no venue lookup (30 Nov 2026).
   const withVenues = (
     await Promise.all(fresh.map(async (x) => {
-        const [venue, ok] = await Promise.all([venueFor(db, x.e, city, origin, x.intent?.def.far ? TRIP_OUT_KM : undefined), opens(x.e.url)]);
+        const [venue, ok] = await Promise.all([
+          x.e.pin ? { place: { id: "", displayName: { text: x.e.venueName }, location: { latitude: x.e.pin.lat, longitude: x.e.pin.lng } } as Place, km: distanceKm(origin, x.e.pin) } : venueFor(db, x.e, city, origin, x.intent?.def.far ? TRIP_OUT_KM : undefined),
+          x.e.notion ? true : opens(x.e.url),
+        ]);
         return { ...x, venue, opens: ok };
       }))
   ).filter(
@@ -704,12 +731,12 @@ async function eventPicks(ctx: {
   );
   // Which of these suit this person, and why (no search, about 2 s). If
   // that fails, each was still found for something they're into.
-  const chosen = await personalizeEvents(withVenues.map((w) => w.e), tasteSummary(taste, city), body.when, withVenues.length).catch(() =>
-    withVenues.map((_, index) => ({ index, because: "", verdict: "Good if you're nearby" as const, skipUnless: undefined })),
-  );
+  // Her Notion events are for what their tags say, so they need no Gemini.
+  const inOrder = () => withVenues.map((_, index) => ({ index, because: "", verdict: "Good if you're nearby" as const, skipUnless: undefined }));
+  const chosen = withVenues.every((w) => w.e.notion) ? inOrder() : await personalizeEvents(withVenues.map((w) => w.e), tasteSummary(taste, city), body.when, withVenues.length).catch(inOrder);
   return chosen
     .map((c) => ({ ...withVenues[c.index], c }))
-    .map(({ e, venue, intent, span, searchHtml, c }) => ({
+    .map(({ e, venue, intent, span, searchHtml, next, c }) => ({
       venue: venue!.place,
       stored: {
         placeId: `event:${e.url}`,
@@ -728,7 +755,10 @@ async function eventPicks(ctx: {
           url: e.url,
           site: siteName(e.url),
           searchHtml,
-          venuePlaceId: venue!.place.id,
+          ...(venue!.place.id ? { venuePlaceId: venue!.place.id } : {}),
+          ...(e.pin ? { pin: e.pin } : {}),
+          ...(e.picture ? { picture: e.picture } : {}),
+          ...(next ? { next } : {}),
           distanceKm: Math.round(venue!.km * 10) / 10,
           ...(span === "week" ? { ahead: true } : {}),
           ...(e.fromList ? { fromList: true } : {}),

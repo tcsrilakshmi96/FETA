@@ -713,5 +713,20 @@
   "kind": "column",
   "name": "founder_places.picture",
   "file": "20261130140000_list_facts.sql"
+ },
+ {
+  "kind": "column",
+  "name": "notion_events.lat",
+  "file": "20261130150000_event_pins.sql"
+ },
+ {
+  "kind": "column",
+  "name": "notion_events.lng",
+  "file": "20261130150000_event_pins.sql"
+ },
+ {
+  "kind": "column",
+  "name": "notion_events.picture",
+  "file": "20261130150000_event_pins.sql"
  }
 ]

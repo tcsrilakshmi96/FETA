@@ -23,6 +23,9 @@ export type FoundEvent = {
   minPrice: number | null;
   url: string;
   fromList?: boolean; // found on one of the city's sites from her list (eventSources)
+  notion?: boolean; // from her Notion 📅 Events, checked by her verifier (notion-events.ts)
+  pin?: { lat: number; lng: number }; // where it is, from her map pin: no venue lookup
+  picture?: string; // the event's own picture
   because?: string;
   verdict?: "Worth a detour" | "Good if you're nearby" | "Skip unless";
   skipUnless?: string;

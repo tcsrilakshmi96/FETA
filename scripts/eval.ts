@@ -16,7 +16,7 @@ import { cleanRoute, tripStart } from "@/lib/server/trip";
 import { EMPTY_ANSWERS, QUESTIONS, type Answers } from "@/lib/onboarding";
 import { CUISINE_SEARCH, INTEREST_SEARCH, SIDE_SEARCH } from "@/lib/server/catalog";
 import { searchCities } from "@/lib/server/cities";
-import { becauseFor, curate, eventsFirst, KIND_MAX, namedPlace, pickFrom, selectPicks } from "@/lib/server/curate";
+import { becauseFor, curate, eventsFirst, KIND_MAX, listOrder, namedPlace, pickFrom, selectPicks } from "@/lib/server/curate";
 import { cityCalendar, eventOver, eventPasses, landsOnSame, searchChip } from "@/lib/server/events";
 import { allIntents, planSearches, servesLabels, type Intent } from "@/lib/server/intents";
 import { nearestFirst } from "@/lib/nearest";
@@ -1081,6 +1081,10 @@ async function main() {
         const closed = listPlace({ ...base, timings: "Mon-Sun closed", veg: "Only veg" }, blr);
         return rulesBroken(noHours, opts).length > 0 || noHours.feta?.hoursUnknown !== true || noHours.feta?.vegUnconfirmed !== true || !rulesBroken(closed, opts).some((b) => b.why === "hours") || listPlace({ ...base, veg: "No veg dishes" }, blr).servesVegetarianFood !== false;
       })(searchCities("Bengaluru", 1)[0]) && "a Notion place isn't judged by its own facts (no hours shows as unknown, an estimated veg answer is not confirmed, a closed place is left out)",
+      // A set of only her list places is ordered without Gemini: most of what they chose, then nearest (30 Nov 2026)
+      ((o) => o[0].index !== 2 || o[1].index !== 1 || o[2].index !== 0)(listOrder([{ km: 1, intents: [] }, { km: 3, intents: ["a"] }, { km: 9, intents: ["a", "b"] }] as unknown as Candidate[], [])) && "list places without Gemini aren't ordered by fit, then distance",
+      // Live music in Things to do is events only: a venue with nothing on says nothing (founder, 30 Nov 2026); comedy clubs have shows most nights
+      (!INTEREST_SEARCH.live_music.eventsOnly || INTEREST_SEARCH.comedy.eventsOnly) && "live music venues are searched in Things to do (or comedy clubs aren't)",
       // Feta Picks match the vibe too (founder, 24 Nov 2026; user test: Barbara)
       !vibeClash({ tags: ["casual", "lebanese", "mezze"] }, vibeOf({ own: ["quiet, elegant places, nothing loud"] })) && "a casual chain is a Feta Pick for someone who said elegant",
       !vibeClash({ tags: ["buzzing", "cocktails"] }, vibeOf({ own: ["quiet, elegant places, nothing loud"] })) && "a buzzing bar is a Feta Pick for someone who said quiet",

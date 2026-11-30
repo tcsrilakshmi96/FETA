@@ -130,6 +130,8 @@ export async function syncNotionEvents(db: SupabaseClient, opts: { limit?: numbe
       url,
       tags,
       kind: pick(p.Kind),
+      ...pinOf(text(p["Map pin"]), city),
+      ...(/^https:\/\//.test(p.Picture?.url ?? "") && !/google|ggpht|instagram|fbcdn|youtube|ytimg/i.test(p.Picture?.url ?? "") ? { picture: p.Picture!.url } : {}),
     });
   }
   const gone = await rows({ or: ["Rejected", "Expired", "New", "Ready to check"].map((s) => ({ property: "Status", select: { equals: s } })) }, 10000, EVENTS);
