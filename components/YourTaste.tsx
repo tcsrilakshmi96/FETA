@@ -55,6 +55,10 @@ export default function YourTaste({ lines, onChange }: { lines: Line[]; onChange
   // chose things to do). Spend, distance and drinks sit with the one they chose.
   const [wants, setWants] = useState<Want[] | null>(null);
   const [firstTime, setFirstTime] = useState<"food" | "do" | null>(null);
+  // Nothing is shown until their answers are read from the phone, so it
+  // never says "Not set" and then changes (tester, 30 Nov 2026: "it shows
+  // something and when I open it, it changes").
+  const [ready, setReady] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
@@ -63,6 +67,7 @@ export default function YourTaste({ lines, onChange }: { lines: Line[]; onChange
     setSwipes(loadSwipes());
     setCity(loadCity());
     setWants(loadWants());
+    setReady(true);
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
 
@@ -287,6 +292,8 @@ export default function YourTaste({ lines, onChange }: { lines: Line[]; onChange
       </button>
     </section>
   );
+
+  if (!ready) return null;
 
   return (
     <>
