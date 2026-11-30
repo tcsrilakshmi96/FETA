@@ -2,6 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cityNamed, countryCodeOf } from "@/lib/server/cities";
+import { distanceKm } from "@/lib/cities";
 import { serverWriteKey } from "@/lib/server/costs";
 import { placeIdFor } from "@/lib/server/places";
 
@@ -56,20 +57,20 @@ export function notionTags(raw: string): string[] {
 
 // The Feta city a row is in: its City, else (a row filed under a country
 // or state, such as "Poland") the city its Area or Venue names in that
-// country, whole or, when the country is known, as a part's first or last
-// word ("Krakow - Old Town", "Centro de Lima", "Lagos Island").
+// country, whole or as a part's first or last word ("Krakow - Old Town",
+// "Centro de Lima", "Lagos Island"). A town Feta doesn't know ("Port
+// Antonio") is never guessed from its neighbourhood.
 export function cityOf(p: { City?: string; Area?: string; Venue?: string }) {
   const named = cityNamed(p.City ?? "");
   if (named) return named;
   const country = countryCodeOf(p.City ?? "");
+  if (!country) return null;
   const parts = [p.Area ?? "", ...(p.Venue ?? "").split(",").reverse()].flatMap((s) => s.split(/\s[-–\/]\s|,/)).map((s) => s.trim()).filter(Boolean);
-  const names = country
-    ? parts.flatMap((part) => {
-        const w = part.split(/\s+/).filter((x) => x.length >= 4);
-        return [part, w[0], w[w.length - 1]].filter(Boolean) as string[];
-      })
-    : parts;
-  return names.map(cityNamed).find((c) => c && (!country || c.country === country)) ?? null;
+  const names = parts.flatMap((part) => {
+    const w = part.split(/\s+/).filter((x) => x.length >= 4);
+    return [part, w[0], w[w.length - 1]].filter(Boolean) as string[];
+  });
+  return names.map(cityNamed).find((c) => c && c.country === country) ?? null;
 }
 
 // The lowest price a ticket page gives ("₹499 onwards", "£15–£25", "Free"),
@@ -141,8 +142,58 @@ export async function syncNotionEvents(db: SupabaseClient, opts: { limit?: numbe
   return report;
 }
 
+// How a Notion pick is labelled in Feta (founder, 29-30 Nov 2026): a
+// YouTube video or Instagram post is a creator's ("▶ Found on …", with the
+// post's link), Reddit is a local favourite, and a guide or article ("Other")
+// is "📰 Featured in <site>" with the article's link; an "Other" pick whose
+// link is an Instagram post counts as Instagram. The database keeps a booking
+// or review site from ever being a "Featured in".
+export function listSource(source: string, link: string, who: string): { source: "local" | "creator" | "featured"; found_on?: string; link?: string } {
+  if (source === "Reddit") return { source: "local" };
+  if (source === "YouTube" || source === "Instagram") return { source: "creator", found_on: source, link };
+  if (/^https:\/\/(www\.)?instagram\.com\/(p|reel|reels)\//.test(link)) return { source: "creator", found_on: "Instagram", link };
+  let host = "";
+  try {
+    host = new URL(link).hostname.replace(/^(www|m)\./, "");
+  } catch {
+    return { source: "local" };
+  }
+  const guide = (who && !who.startsWith("@") ? who : host).replace(/[<>]/g, "").trim().slice(0, 60);
+  return { source: "featured", found_on: guide, link };
+}
+
+// A row's map pin ("12.9719, 77.6412") when it's a real point within a
+// day trip of its city (100 km), else nothing and Feta looks it up.
+export function pinOf(pin: string, city: { lat: number; lng: number }): { lat?: number; lng?: number } {
+  const m = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/.exec(pin);
+  if (!m) return {};
+  const lat = Number(m[1]);
+  const lng = Number(m[2]);
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180 || distanceKm(city, { lat, lng }) > 100) return {};
+  return { lat, lng };
+}
+
+// What her verifier checked about a place, so Feta shows it from its own
+// data (list-place.ts): timings as written, price, veg food (an estimate
+// gets the "not confirmed" chip; any "estimate" in Checked notes counts, the
+// safe side), its website (never a post, thread or Google link) and its own
+// picture (never Google's or a social site's).
+const POST_LINK = /reddit\.com|redd\.it|instagram\.com\/(p|reel|reels|tv|stories)\/|youtube\.com|youtu\.be|google\.|goo\.gl/i;
+function listFacts(p: Props) {
+  const website = p.Website?.url ?? "";
+  const picture = p.Picture?.url ?? "";
+  return {
+    timings: text(p.Timings).slice(0, 300),
+    price: pick(p.Price),
+    veg: pick(p["Veg food"]),
+    veg_estimate: /estimat/i.test(text(p["Checked notes"])),
+    ...(website && !POST_LINK.test(website) ? { website } : {}),
+    ...(/^https:\/\//.test(picture) && !/google|ggpht|instagram|fbcdn|youtube|ytimg|zomato|swiggy/i.test(picture) ? { picture } : {}),
+  };
+}
+
 export async function syncNotionPlaces(db: SupabaseClient, opts: { city?: string; limit?: number } = {}): Promise<SyncReport> {
-  const limit = opts.limit ?? 5000;
+  const limit = opts.limit ?? 20000;
   const inCity = opts.city ? [{ property: "City", select: { equals: opts.city } }] : [];
   const verified = await rows({ and: [{ property: "Status", select: { equals: "Verified" } }, ...inCity] }, limit);
   const report: SyncReport = { checked: verified.length, added: 0, foundIds: 0, off: 0, waiting: {} };
@@ -163,7 +214,7 @@ export async function syncNotionPlaces(db: SupabaseClient, opts: { city?: string
       wait("no tags yet", name);
       continue;
     }
-    if (source !== "YouTube" && source !== "Instagram" && source !== "Reddit") {
+    if (source !== "YouTube" && source !== "Instagram" && source !== "Reddit" && source !== "Other") {
       wait(`source ${source || "empty"} (not copied yet)`, name);
       continue;
     }
@@ -193,10 +244,11 @@ export async function syncNotionPlaces(db: SupabaseClient, opts: { city?: string
       country: city.country,
       time_zone: city.timeZone,
       currency: city.currency,
-      source: source === "Reddit" ? "local" : "creator",
-      ...(source === "Reddit" ? {} : { found_on: source, link: p["Source link"]?.url ?? "" }),
+      ...listSource(source, p["Source link"]?.url ?? "", text(p["Who said it"])),
       mentions: Math.max(1, Math.round(p.Mentions?.number ?? 1)),
       notion_id: row.id,
+      ...pinOf(text(p["Map pin"]), city),
+      ...listFacts(p),
     });
   }
   // Rows now Rejected or Expired that were copied before leave Feta.

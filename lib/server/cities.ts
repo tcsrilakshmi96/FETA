@@ -59,12 +59,14 @@ export function searchCities(query: string, limit = 8): (City & { matched?: stri
 }
 
 // The city a name means exactly, as a list or a person writes it: accents
-// and a trailing "City" don't matter ("Montreal", "New York", "Quebec
-// City"), a country or region ("Vietnam", "Bay Area") means none.
+// and a trailing "City" or "DC" don't matter ("Montreal", "New York",
+// "Quebec City", "Washington DC"), a country or region ("Vietnam", "Bay
+// Area") means none.
 export function cityNamed(name: string): City | null {
-  const q = fold(name).replace(/\s+city$/, "");
+  const plain = (n: string) => fold(n).replace(/\s+(city|d\.?\s?c\.?)$/, "").replace(/,$/, "").trim();
+  const q = plain(name);
   if (q.length < 2) return null;
-  const same = (n: string | undefined) => !!n && fold(n).replace(/\s+city$/, "") === q;
+  const same = (n: string | undefined) => !!n && plain(n) === q;
   return searchCities(q, 3).find((c) => same(c.name) || same(c.matched)) ?? null;
 }
 

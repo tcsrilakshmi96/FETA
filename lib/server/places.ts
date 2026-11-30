@@ -27,6 +27,10 @@ export type Place = {
   googleMapsUri?: string;
   websiteUri?: string;
   photos?: { name: string; authorAttributions?: { displayName: string; uri?: string }[] }[];
+  // A place from the founder's lists, built from Feta's own data with no
+  // live Google check (list-place.ts): hours it has no timings for, a diet
+  // answer that's an estimate, and its own picture.
+  feta?: { listed: true; hoursUnknown?: boolean; vegUnconfirmed?: boolean; picture?: string };
 };
 
 const BASE = "https://places.googleapis.com/v1";
@@ -158,6 +162,16 @@ export async function placeDetails(id: string, needsDiet: boolean, lite = false)
   });
   if (!res?.ok) return null;
   return plain((await res.json()) as Place);
+}
+
+// The name of a place's first Google photo (Place Details Essentials, its
+// photos only), for a list place with no picture of its own.
+export async function placePhotoName(id: string): Promise<string | null> {
+  if (FAKE) return null;
+  const res = await orNone("places_details_essentials", `${BASE}/places/${encodeURIComponent(id)}`, { headers: headers("photos") });
+  if (!res?.ok) return null;
+  const data = (await res.json()) as { photos?: { name: string }[] };
+  return data.photos?.[0]?.name ?? null;
 }
 
 // A short-lived photo address (no key in it) for the card.

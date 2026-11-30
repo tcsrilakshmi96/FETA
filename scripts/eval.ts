@@ -36,7 +36,8 @@ import { readSpots } from "@/lib/server/style";
 import { listFit, listServes, TAG_IDS, vibeClash, vibeOf } from "@/lib/server/list-tags";
 import { featuredToCheck } from "@/lib/server/engine";
 import { creatorLink } from "@/lib/server/feta-places";
-import { cityOf, minPriceOf, notionTags } from "@/lib/server/notion-sync";
+import { cityOf, listSource, minPriceOf, notionTags, pinOf } from "@/lib/server/notion-sync";
+import { listPlace, parseTimings } from "@/lib/server/list-place";
 import { notionEventLists } from "@/lib/server/notion-events";
 import { leftNotice, limitNotice, resetTime } from "@/lib/limits";
 import { scopeCounts, todayScope } from "@/lib/profile-scope";
@@ -1067,7 +1068,19 @@ async function main() {
       ((l) => l[0].events.length !== 1 || l[0].events[0].title !== "Jazz at Windmills" || l[1].events.length !== 2)(notionEventLists([{ title: "Jazz at Windmills", venueName: "", date: "2026-12-04", time: "20:00", priceText: "", minPrice: null, url: "https://example.com/a", tags: ["live_music", "jazz"] }, { title: "Clay night", venueName: "", date: "2026-12-04", time: "", priceText: "", minPrice: null, url: "https://example.com/b", tags: ["class_pottery", "pottery"] }], [wantMusic, null])) && "a Notion event isn't offered for what its tags say (or is offered for something else)",
       (minPriceOf("₹1,499 onwards") !== 1499 || minPriceOf("Free") !== 0 || minPriceOf("") !== null || minPriceOf("£15–£25") !== 15) && "a Notion event's ticket price is misread",
       // A Notion event filed under a country is in the city its area names, in that country (30 Nov 2026)
-      ((c) => c("New York")?.name !== "New York City" || c("Montreal")?.country !== "CA" || c("Poland", "Krakow - Old Town")?.name !== "Kraków" || c("Peru", "Centro de Lima")?.name !== "Lima" || c("Nigeria", "Lagos Island")?.name !== "Lagos" || c("Korea", "University Road")?.country === "US" || c("Vietnam") !== null)((City: string, Area = "") => cityOf({ City, Area })) && "a Notion event's city is misread from its City or Area",
+      ((c) => c("New York")?.name !== "New York City" || c("Montreal")?.country !== "CA" || c("Poland", "Krakow - Old Town")?.name !== "Kraków" || c("Peru", "Centro de Lima")?.name !== "Lima" || c("Nigeria", "Lagos Island")?.name !== "Lagos" || c("Korea", "University Road")?.country === "US" || c("Vietnam") !== null || c("Washington DC")?.country !== "US" || c("Port Antonio", "Portland") !== null)((City: string, Area = "") => cityOf({ City, Area })) && "a Notion event's city is misread from its City or Area",
+      // A Notion pick from a guide is "Featured in" it; one from an Instagram post is a creator's (30 Nov 2026)
+      (listSource("Other", "https://www.timeout.com/mumbai/restaurants/best", "Time Out Mumbai").source !== "featured" || listSource("Other", "https://www.timeout.com/x", "Time Out Mumbai").found_on !== "Time Out Mumbai" || listSource("Other", "https://www.instagram.com/reel/Abc123xyz/", "@mumbaifoodie").source !== "creator" || listSource("Other", "https://lbb.in/x", "@someone").found_on !== "lbb.in" || listSource("Reddit", "https://reddit.com/r/x", "").source !== "local") && "a Notion pick's source is labelled wrong",
+      (pinOf("12.9719, 77.6412", { lat: 12.97, lng: 77.59 }).lat !== 12.9719 || pinOf("48.85, 2.35", { lat: 12.97, lng: 77.59 }).lat !== undefined || pinOf("", { lat: 0, lng: 0 }).lat !== undefined) && "a Notion pick's map pin is read wrong (or one far from its city is kept)",
+      // Her Notion places are shown from their own facts (founder, 30 Nov 2026)
+      ((t) => t("Mon-Fri 08:00-22:30; Sat-Sun 07:00-23:30")?.length !== 7 || t("Mon & Wed-Sat 13:00-22:00; closed Tue")?.length !== 5 || t("Fri-Sat 18:00-02:00")?.[0].close.day !== 6 || t("Daily 11:00 AM – 11:00 PM")?.[0].close.hour !== 23 || t("Apr-Sep: Mon-Sun 12:30-23:30") !== null)(parseTimings) && "a Notion place's timings are read wrong",
+      ((blr) => {
+        const base = { place_id: "ChIJlistplace0001", name: "Test Mess", kind: "EAT" as const, tags: ["south_indian"], lat: 12.97, lng: 77.6 };
+        const opts = { taste: { answers: withDiet("vegetarian"), lines: [], yes: [], no: [] } as unknown as Taste, category: "food_drinks" as Category, when: "tonight" as When, origin: { lat: 12.97, lng: 77.6 }, exclude: new Set<string>(), city: blr };
+        const noHours = listPlace({ ...base, veg: "Serves veg dishes", veg_estimate: true }, blr);
+        const closed = listPlace({ ...base, timings: "Mon-Sun closed", veg: "Only veg" }, blr);
+        return rulesBroken(noHours, opts).length > 0 || noHours.feta?.hoursUnknown !== true || noHours.feta?.vegUnconfirmed !== true || !rulesBroken(closed, opts).some((b) => b.why === "hours") || listPlace({ ...base, veg: "No veg dishes" }, blr).servesVegetarianFood !== false;
+      })(searchCities("Bengaluru", 1)[0]) && "a Notion place isn't judged by its own facts (no hours shows as unknown, an estimated veg answer is not confirmed, a closed place is left out)",
       // Feta Picks match the vibe too (founder, 24 Nov 2026; user test: Barbara)
       !vibeClash({ tags: ["casual", "lebanese", "mezze"] }, vibeOf({ own: ["quiet, elegant places, nothing loud"] })) && "a casual chain is a Feta Pick for someone who said elegant",
       !vibeClash({ tags: ["buzzing", "cocktails"] }, vibeOf({ own: ["quiet, elegant places, nothing loud"] })) && "a buzzing bar is a Feta Pick for someone who said quiet",

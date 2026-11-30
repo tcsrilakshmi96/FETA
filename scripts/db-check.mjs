@@ -146,6 +146,10 @@ try {
   ok("Notion events can't be synced without the server key", !!nSync);
   const { error: nRead } = await db.from("notion_events").select("notion_id").limit(1);
   ok("Notion events can be read", !nRead, nRead?.message);
+  const facts = async (col) => (await db.from("founder_places").select("place_id", { count: "exact", head: true }).not("notion_id", "is", null).not(col, "is", null)).count ?? 0;
+  const [withTimings, withPins, withPictures] = await Promise.all([facts("timings"), facts("lat"), facts("picture")]);
+  console.log(`  (Notion places with timings ${withTimings}, map pins ${withPins}, pictures ${withPictures})`);
+  ok("Notion list places carry their checked facts (timings, map pin)", withTimings > 0 && withPins > 0);
   const { error: count } = await db.rpc("feta_love_counts", { p_place_ids: [place] });
   ok("Love counts work for a signed-in account", !count, count?.message);
 } finally {

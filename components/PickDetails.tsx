@@ -88,7 +88,13 @@ export default function PickDetails({
                   <div key={i} className={styles.slide}>
                     <PickPhoto photo={photo} />
                     <span className={styles.credit}>
-                      Photo: {photo.credit} · <span translate="no">Google Maps</span>
+                      {photo.credit === "Their website" ? (
+                        "Photo: their website"
+                      ) : (
+                        <>
+                          Photo: {photo.credit} · <span translate="no">Google Maps</span>
+                        </>
+                      )}
                     </span>
                   </div>
                 ),

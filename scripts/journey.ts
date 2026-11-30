@@ -357,7 +357,9 @@ async function main() {
     // choices in You are changed, is it impacting the choices given?").
     // Home's picks are kept on the phone, so this goes Home → You → Home
     // inside the app, the way a person does, not by reloading.
-    const korean = /Seoul Kitchen|Hansik Bowl/;
+    // Made-up Korean places from the test Google, or her real Korean list
+    // places, which come first and say why (lists first, 30 Nov 2026).
+    const korean = /Seoul Kitchen|Hansik Bowl|\bKorean\b/;
     const turnOn = expectedCuisines.find((l) => /korean/i.test(l) && !ticked.includes(l));
     const foodList = async () => {
       await p.evaluate(() => (document.querySelector("button[aria-label^='Food and drinks']") as HTMLButtonElement | null)?.click());

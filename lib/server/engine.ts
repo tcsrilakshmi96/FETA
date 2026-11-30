@@ -10,7 +10,7 @@ import { placeDetails, type Place } from "@/lib/server/places";
 import { becauseFor, curate, eventsFirst, pickFrom, type Curated, type CurateResult } from "@/lib/server/curate";
 import { allIntents, intentWords, plainText, type Intent } from "@/lib/server/intents";
 import { inSentence, learnedKey, readTaste } from "@/lib/server/taste-reader";
-import { founderPlacesNear } from "@/lib/server/feta-places";
+import { founderPlacesNear, listPlacesById } from "@/lib/server/feta-places";
 import { featuredFor } from "@/lib/server/featured";
 import { guideEventsFor } from "@/lib/server/guide-events";
 import { feedEvents } from "@/lib/server/event-feeds";
@@ -225,7 +225,7 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
     if (!fresh) return json({ picks: [] });
     const has = new Set(Array.isArray(body.shown) ? body.shown.filter((id) => typeof id === "string").slice(0, 200) : []);
     const events = previous.filter((p) => p.event && !has.has(p.placeId));
-    const shown = events.length ? await showStored(events, null, { taste: effective, body, city, origin, exclude, needsDiet, fullHour: crossed }) : null;
+    const shown = events.length ? await showStored(events, null, { db, taste: effective, body, city, origin, exclude, needsDiet, fullHour: crossed }) : null;
     return json({ picks: shown?.picks ?? [] });
   }
   // "Show me more" on a kept list: its next backup places, checked live,
@@ -235,13 +235,13 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
     const seen = new Set(Array.isArray(body.shown) ? body.shown.filter((id) => typeof id === "string") : []);
     const next = (latest.picks as StoredPick[]).filter((p) => p.spare && !seen.has(p.placeId) && !exclude.has(p.placeId));
     if (next.length) {
-      const more = await showStored(next.slice(0, SHOW).map((p) => ({ ...p, spare: false })), null, { taste: effective, body, city, origin, exclude, needsDiet, fullHour: crossed });
+      const more = await showStored(next.slice(0, SHOW).map((p) => ({ ...p, spare: false })), null, { db, taste: effective, body, city, origin, exclude, needsDiet, fullHour: crossed });
       if (more.picks.length) return json({ picks: more.picks });
     }
   }
   let checked: Awaited<ReturnType<typeof showStored>> | null = null;
   if (previous.length) {
-    checked = await showStored(previous, latest!.banner, { taste: effective, body, city, origin, exclude, needsDiet, fullHour: crossed });
+    checked = await showStored(previous, latest!.banner, { db, taste: effective, body, city, origin, exclude, needsDiet, fullHour: crossed });
     if (checked.picks.length >= Math.min(4, previous.length)) return json(checked.reply);
   }
 
@@ -252,7 +252,7 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
     // The set just checked is shown as it is, never checked a second time
     // (audit, 24 Nov 2026: the same places were paid for twice).
     if (latest) {
-      const shown = checked ?? (await showStored(firstShown(latest), latest.banner, { taste: effective, body, city, origin, exclude, needsDiet, fullHour: crossed }));
+      const shown = checked ?? (await showStored(firstShown(latest), latest.banner, { db, taste: effective, body, city, origin, exclude, needsDiet, fullHour: crossed }));
       if (shown.picks.length > 0) return json({ ...shown.reply, notice: await limitNoticeHere("kept"), limited: true });
     }
     return json({ picks: [], notice: await limitNoticeHere("picks"), limited: true });
@@ -509,6 +509,7 @@ async function showStored(
   stored: StoredPick[],
   banner: string | null,
   ctx: {
+    db: SupabaseClient;
     taste: Taste;
     body: Body;
     city: City;
@@ -530,7 +531,9 @@ async function showStored(
         return buildEventPick(s, { taste: ctx.taste, city: ctx.city, today, venue, wholeCity: ctx.body.origin.source === "city" });
       }),
   );
-  const live = await Promise.all(placeStored.map((s) => placeDetails(s.placeId, ctx.needsDiet)));
+  // Her Notion places come back from their own facts; the rest are checked live.
+  const fromData = await listPlacesById(ctx.db, placeStored.map((s) => s.placeId), ctx.city).catch(() => new Map<string, Place>());
+  const live = await Promise.all(placeStored.map((s) => fromData.get(s.placeId) ?? placeDetails(s.placeId, ctx.needsDiet)));
   const places = live.filter((p): p is Place => !!p);
   // A bar or café shown as a thing to do (karaoke, a rooftop) was checked
   // against what they asked for when it was chosen.
@@ -776,6 +779,9 @@ async function venueFor(db: SupabaseClient, e: FoundEvent, city: City, origin: {
 const FETA_LOOKUPS = 3;
 const COMMUNITY_LOOKUPS = 1;
 const LOCAL_LOOKUPS = 4;
+// Her Notion places built from their own facts cost nothing; up to 30 that
+// fit what they want, best fit first, go to the ranking.
+const FROM_DATA = 30;
 // Featured in (founder, 24 Nov 2026: "hardly we see any featured lists"):
 // up to 4 whose tags match what they want; none that match nothing, as they
 // can't pass anyway. Someone who hasn't shared anything gets the guides' first 2.
@@ -803,23 +809,29 @@ async function fetaCandidates(ctx: {
 }): Promise<Curated> {
   const kinds: Kind[] = ctx.body.category === "food_drinks" ? ["EAT", "DRINK"] : ["DO"];
   const [curated, guides, community] = await Promise.all([
-    founderPlacesNear(ctx.db, { city: ctx.city, kinds, origin: ctx.origin, taste: ctx.taste, sources: ["founder", "creator", "local"] }),
+    founderPlacesNear(ctx.db, { city: ctx.city, kinds, origin: ctx.origin, taste: ctx.taste, sources: ["founder", "creator", "local", "featured"] }),
     featuredFor(ctx.db, ctx.city, ctx.body.category, cityCalendar(ctx.city.timeZone).today),
     ctx.db.rpc("feta_favourites", { p_city: ctx.city.id, p_category: ctx.body.category }),
   ]);
   // Only list places whose vibe fits theirs (founder, 24 Nov 2026), by tags.
   const vibe = vibeOf(ctx.taste);
   const fitting = curated.filter((f) => !vibeClash(f, vibe));
-  const founder = fitting.filter((f) => !f.local && !f.foundOn);
+  const founder = fitting.filter((f) => !f.local && !f.foundOn && !f.featuredIn);
   const creators = fitting.filter((f) => f.foundOn && !founder.some((m) => m.placeId === f.placeId));
   const creatorOf = new Map(creators.map((f) => [f.placeId, f.foundOn!]));
   const locals = fitting.filter((f) => f.local && !founder.some((m) => m.placeId === f.placeId) && !creatorOf.has(f.placeId));
   const localIds = new Set(locals.map((f) => f.placeId));
+  // Her Notion picks from a guide or article: "Featured in" like the daily search's, sharing the local favourites' checks.
+  const listed = fitting.filter((f) => f.featuredIn && !founder.some((m) => m.placeId === f.placeId) && !creatorOf.has(f.placeId) && !localIds.has(f.placeId));
+  const listedIds = new Set(listed.map((f) => f.placeId));
   // One label per place, as they're ordered: hers, then found on YouTube or
   // Instagram, then local favourite,
   // then Featured in (tester, 23 Nov 2026: "Local favourite" on the card,
   // "Featured in" in its details).
-  const featured = new Map((guides?.places ?? []).filter((f) => !founder.some((m) => m.placeId === f.placeId) && !creatorOf.has(f.placeId) && !localIds.has(f.placeId) && !vibeClash(f, vibe)).map((f) => [f.placeId, { guide: f.guide, url: f.url, searchHtml: guides!.searchHtml, name: f.name, tags: f.tags }]));
+  const featured = new Map([
+    ...(guides?.places ?? []).filter((f) => !founder.some((m) => m.placeId === f.placeId) && !creatorOf.has(f.placeId) && !localIds.has(f.placeId) && !listedIds.has(f.placeId) && !vibeClash(f, vibe)).map((f) => [f.placeId, { guide: f.guide, url: f.url, searchHtml: guides!.searchHtml, name: f.name, tags: f.tags }] as const),
+    ...listed.map((f) => [f.placeId, { guide: f.featuredIn!.guide, url: f.featuredIn!.url, searchHtml: "", name: f.name, tags: f.tags }] as const),
+  ]);
   const notes = new Map(founder.map((f) => [f.placeId, f.note]));
   const loved = new Map(((community.data ?? []) as { place_id: string; lovers: number; similar: number }[]).map((c) => [c.place_id, c]));
   const onList = (id: string) => notes.has(id) || loved.has(id) || creatorOf.has(id) || localIds.has(id) || featured.has(id);
@@ -844,13 +856,20 @@ async function fetaCandidates(ctx: {
     const scored = list.map((f, near) => ({ id: f.placeId, near, fit: listFit(f, ctx.intents) })).sort((a, b) => b.fit - a.fit || a.near - b.near);
     return ctx.intents.length ? [...scored.filter((f) => f.fit > 0), ...scored.filter((f) => f.fit === 0).slice(0, UNSURE)].map((f) => f.id) : scored.map((f) => f.id);
   };
+  // Her Notion places come with their checked facts and are built from them,
+  // free and at once (list-place.ts; founder, 30 Nov 2026); the rest of her
+  // lists are checked live on Google as before.
+  const known = new Map(fitting.filter((f) => f.place && !ctx.exclude.has(f.placeId)).map((f) => [f.placeId, f.place!]));
+  const open = (list: typeof curated) => list.filter((f) => !ctx.exclude.has(f.placeId) && !known.has(f.placeId));
+  const fromData = [...byFit(creators.filter((f) => known.has(f.placeId))), ...byFit(locals.filter((f) => known.has(f.placeId))), ...byFit(listed.filter((f) => known.has(f.placeId)))].slice(0, FROM_DATA);
   const lookups = [
-    ...byFit(founder.filter((f) => !ctx.exclude.has(f.placeId))).slice(0, FETA_LOOKUPS),
-    ...[...byFit(creators.filter((f) => !ctx.exclude.has(f.placeId))), ...byFit(locals.filter((f) => !ctx.exclude.has(f.placeId)))].slice(0, LOCAL_LOOKUPS),
-    ...featuredToCheck([...featured.entries()].filter(([id]) => !ctx.exclude.has(id)).map(([id, f]) => ({ id, name: f.name, tags: f.tags })), ctx.intents),
+    ...byFit(open(founder)).slice(0, FETA_LOOKUPS),
+    ...[...byFit(open(creators)), ...byFit(open(locals)), ...byFit(open(listed))].slice(0, LOCAL_LOOKUPS),
+    ...featuredToCheck([...featured.entries()].filter(([id]) => !ctx.exclude.has(id) && !listedIds.has(id)).map(([id, f]) => ({ id, name: f.name, tags: f.tags })), ctx.intents),
     ...(ctx.body.search ? [] : [...loved.values()].filter((c) => c.similar > 0 && !ctx.exclude.has(c.place_id)).slice(0, COMMUNITY_LOOKUPS).map((c) => c.place_id)),
   ];
-  const places = (await Promise.all([...new Set(lookups)].map((id) => placeDetails(id, ctx.needsDiet))))
+  const live = await Promise.all([...new Set(lookups)].filter((id) => !known.has(id)).map((id) => placeDetails(id, ctx.needsDiet)));
+  const places = [...fromData.map((id) => known.get(id)!), ...live]
     .filter((p): p is Place => !!p)
     // A local favourite matched by name only: a food one must really be a place to eat or drink.
     .filter((p) => !(creatorOf.has(p.id) || localIds.has(p.id) || featured.has(p.id)) || ctx.body.category !== "food_drinks" || mainlyOf(p, "food_drinks"));

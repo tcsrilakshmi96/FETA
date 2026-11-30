@@ -683,5 +683,35 @@
   "kind": "table",
   "name": "notion_events",
   "file": "20261130120000_notion_events.sql"
+ },
+ {
+  "kind": "column",
+  "name": "founder_places.timings",
+  "file": "20261130140000_list_facts.sql"
+ },
+ {
+  "kind": "column",
+  "name": "founder_places.price",
+  "file": "20261130140000_list_facts.sql"
+ },
+ {
+  "kind": "column",
+  "name": "founder_places.veg",
+  "file": "20261130140000_list_facts.sql"
+ },
+ {
+  "kind": "column",
+  "name": "founder_places.veg_estimate",
+  "file": "20261130140000_list_facts.sql"
+ },
+ {
+  "kind": "column",
+  "name": "founder_places.website",
+  "file": "20261130140000_list_facts.sql"
+ },
+ {
+  "kind": "column",
+  "name": "founder_places.picture",
+  "file": "20261130140000_list_facts.sql"
  }
 ]

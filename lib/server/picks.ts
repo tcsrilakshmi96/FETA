@@ -9,7 +9,7 @@ import { isVegDiet, optionsFor, QUESTIONS, spendRange, spendText, type Answers }
 import { paidFetch } from "@/lib/server/costs";
 import { FAKE, fakeRank } from "@/lib/server/fake-places";
 import type { Intent } from "@/lib/server/intents";
-import { photoRef } from "@/lib/server/photo-ref";
+import { photoRef, placePhotoRef } from "@/lib/server/photo-ref";
 import { bestPhoto, type Place } from "@/lib/server/places";
 import { sideById } from "@/lib/swipes";
 
@@ -457,7 +457,7 @@ export function rulesBroken(place: Place, opts: FilterOpts): Broken[] {
     out.push({ why: "other", line: place.businessStatus === "CLOSED_PERMANENTLY" ? "Closed for good, says Google Maps" : "Closed for now, says Google Maps" });
   if (!somewhereToGo(place, opts.category, opts)) out.push({ why: "other", line: null });
   if (opts.taste.notInto?.includes(place.primaryType ?? "")) out.push({ why: "other", line: "A kind of place you said you're not into" });
-  if (poorlyKnown(place)) out.push({ why: "other", line: "Fewer or lower reviews than Feta usually picks" });
+  if (!place.feta && poorlyKnown(place)) out.push({ why: "other", line: "Fewer or lower reviews than Feta usually picks" });
   const km = placeKm(place, opts.origin);
   if (opts.reachKm ? km > opts.reachKm(place) : tooFar(km, answers)) out.push({ why: "far", line: "Further than you usually go" });
   if (priceFit(place, answers, opts.city) === "over") out.push({ why: "price", line: "Above your usual budget" });
@@ -472,6 +472,7 @@ export function rulesBroken(place: Place, opts: FilterOpts): Broken[] {
   // things to do with no hours on Google (a trail, a lake) pass.
   if (
     !opts.anyHours &&
+    !place.feta?.hoursUnknown &&
     (opts.at
       ? place.regularOpeningHours?.periods?.length
         ? !openFor(place, opts.at.weekday, opts.at.start, opts.at.minutes)
@@ -808,6 +809,12 @@ function timeIn(iso: string, timeZone: string) {
 
 // The live Google line, always ending in the unchanged words "Google Maps".
 function googleLine(place: Place, when: When, city: City) {
+  // Her list places: their own checked timings, so no Google words (30 Nov 2026).
+  if (place.feta) return place.feta.hoursUnknown ? "Hours not available" : listedLine(place, when, city);
+  return googleHoursLine(place, when, city);
+}
+const listedLine = (place: Place, when: When, city: City) => googleHoursLine(place, when, city).replace(/ · checked on Google Maps$/, "");
+function googleHoursLine(place: Place, when: When, city: City) {
   if (when === "tonight" && !tonightMeansNow(city) && place.currentOpeningHours?.openNow !== true) {
     const hours = hoursAhead(place, city);
     const clock = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
@@ -834,7 +841,7 @@ function chips(c: Candidate, taste: Taste, city: City, wholeCity = false): strin
   const diet = taste.answers.diet;
   const dietSaid = out.some((l) => l.startsWith("May not suit how you eat"));
   if (needsDietCheck(taste.answers) && isMainlyFoodOrDrink(c.place) && !dietSaid) {
-    const confirmed = c.place.servesVegetarianFood === true;
+    const confirmed = c.place.servesVegetarianFood === true && !c.place.feta?.vegUnconfirmed;
     if (diet === "jain") out.push("Jain: ask for no onion, garlic or root veg · not confirmed");
     else if (diet === "vegan") out.push("Vegan options · not confirmed, check with staff");
     else out.push(confirmed ? "Veg-friendly ✓" : "Veg options · not confirmed, check with staff");
@@ -897,7 +904,7 @@ export function buildPick(
     website: p.websiteUri ?? null,
     naverUri: naverSearch(name, opts.city),
     country: opts.city.country,
-    photo: lazyPhoto(opts.photo, best?.name, credit),
+    photo: p.feta ? (p.feta.picture ? { uri: p.feta.picture, ref: placePhotoRef(p.id), credit: "Their website" } : opts.photo ? { uri: opts.photo, credit: "Google Maps" } : { uri: "", ref: placePhotoRef(p.id), credit: "Google Maps" }) : lazyPhoto(opts.photo, best?.name, credit),
     morePhotos: (p.photos ?? [])
       .filter((ph) => ph.name !== best?.name)
       .slice(0, 7)

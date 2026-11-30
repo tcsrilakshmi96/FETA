@@ -78,6 +78,8 @@ export type Curated = { looked: Candidate[]; mark: (c: Candidate) => Candidate |
 // product yet"): a choice that this many list places already serve isn't
 // searched on Google this set.
 const LIST_ENOUGH = 2;
+// A set's worth of list places for what they chose: no Google search.
+const LISTS_FILL = 8;
 
 // Found, filtered and ranked; pickFrom keeps the promise once the number
 // of places to show is known (events may take some spots).
@@ -107,7 +109,15 @@ export async function curate(input: CurateInput): Promise<CurateResult> {
   const listMatch = (p: Place, i: Intent, from: boolean) => matches(p, i, from) || (byTags.get(p.id)?.includes(i.id) ?? false);
   const onLists = (i: Intent) => listed.filter((c) => listMatch(c.place, i, false)).length;
   const fromLists = intents.filter((i) => i.def.types && !NOW.includes(i.source) && onLists(i) >= LIST_ENOUGH);
-  const plan = planSearches(intents.filter((i) => !fromLists.includes(i)), { category, when, max: input.searches, searchedBefore: input.searchedBefore });
+  // Google is the last resort (founder, 30 Nov 2026: "google search i want to
+  // keep as the last resort"): a choice her lists already serve isn't
+  // searched (above), and when they serve every choice with a set's worth of
+  // places between them, nothing else is either (no "popular nearby"). A
+  // typed search and a day plan (sights, breakfast) search as before.
+  const chosen = intents.filter((i) => i.explicit && i.def.types);
+  const listsFill = !input.search && !input.dayPlan && chosen.length > 0 && chosen.every((i) => fromLists.includes(i)) && listed.filter((c) => chosen.some((i) => listMatch(c.place, i, false))).length >= LISTS_FILL;
+  const planned = planSearches(intents.filter((i) => !fromLists.includes(i)), { category, when, max: input.searches, searchedBefore: input.searchedBefore });
+  const plan = listsFill ? { ...planned, broad: false } : planned;
   // Everything looked for this set: what Google searched, and every choice
   // a list place is (by its Google type). Each place is matched against all
   // of it, so a list bakery counts as one of their bakeries whether or not

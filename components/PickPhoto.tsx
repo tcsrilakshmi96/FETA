@@ -31,9 +31,10 @@ export default function PickPhoto({ photo, className }: { photo: Pick["photo"]; 
 
   if (!photo) return null;
   return uri ? (
-    // Google's photo address is short-lived, so it is shown as is.
+    // Google's photo address is short-lived, so it is shown as is. A list
+    // place's own picture that won't load falls back to Google's photo.
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={uri} alt="" referrerPolicy="no-referrer" draggable={false} className={className} />
+    <img src={uri} alt="" referrerPolicy="no-referrer" draggable={false} className={className} onError={() => photo.ref && setUri(null)} />
   ) : (
     <span ref={ref} aria-hidden="true" style={{ position: "absolute", inset: 0 }} />
   );
