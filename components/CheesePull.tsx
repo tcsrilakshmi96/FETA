@@ -386,13 +386,14 @@ export default function CheesePull({ scroller, onRefresh, enabled }: { scroller:
         setParts([{ text: "Finding a fresh set…" }]);
         setPillOnce("open");
       }
-      refresh
-        .current()
-        .catch(() => [{ text: "Couldn't refresh. Try again." }])
-        .then((said) => {
-          result = said;
-          if (reduce) timers.push(window.setTimeout(() => show(said), 300));
-        });
+      // Never left hanging (tester, 30 Nov 2026: the cheese stayed on screen
+      // after letting go): a refresh that hasn't answered in 20 s lets go.
+      const slow = new Promise<PillPart[]>((resolve) => timers.push(window.setTimeout(() => resolve([{ text: "Taking too long. Pull again in a moment." }]), 20000)));
+      Promise.race([refresh.current().catch(() => [{ text: "Couldn't refresh. Try again." }]), slow]).then((said) => {
+        if (result) return;
+        result = said;
+        if (reduce) timers.push(window.setTimeout(() => show(said), 300));
+      });
       if (!reduce) kick();
     }
 
