@@ -122,11 +122,13 @@ export default function FetaStar({ cityId, cityName, onOpen }: { cityId: string;
   return (
     <>
       {/* Named under the star (founder, 21 Nov 2026: people miss the pill). */}
-      <button type="button" className="labelled" onClick={open} aria-label="Feta Favourites near you">
+      {/* Called what it is, Feta's picks, not "Favourites" (tester, 30 Nov
+          2026: "favourites and saved clash, they're both used in the same context"). */}
+      <button type="button" className="labelled" onClick={open} aria-label="Feta Picks near you">
         <span ref={button} className={`${styles.star} ${away ? styles.away : ""} ${landed ? styles.landed : ""} ${seen ? "" : styles.pulse}`}>
           ★
         </span>
-        <small aria-hidden="true">Favourites</small>
+        <small aria-hidden="true">Feta Picks</small>
       </button>
       <TopPill state={pill} parts={parts} width={pillWidth(parts)} pillRef={pillRef} />
       <span ref={flyer} className={styles.flyer} aria-hidden="true" hidden>

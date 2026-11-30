@@ -12,12 +12,12 @@ export default function RecommendAsk({ count, onAnswer }: { count: number; onAns
     <>
       <div className={styles.dim} onClick={() => onAnswer(false)} />
       <div className={styles.sheet} role="dialog" aria-label="Recommend to other Feta users">
-        <p className={styles.kick}>Feta Favourites</p>
+        <p className={styles.kick}>Feta Picks</p>
         <h2 className={styles.title}>
           Recommend {them} to <strong>people like you?</strong>
         </h2>
         <p className={styles.sub}>
-          Feta users with a similar taste will see {count === 1 ? "this place" : "these places"} as Feta Favourites. Only the {count === 1 ? "place is" : "places are"} shared, never your name or anything about you.
+          Feta users with a similar taste will see {count === 1 ? "this place" : "these places"} as Feta Picks. Only the {count === 1 ? "place is" : "places are"} shared, never your name or anything about you.
         </p>
         <button type="button" className={`btn-primary ${styles.go}`} onClick={() => onAnswer(true)}>
           Yes, recommend {them}
