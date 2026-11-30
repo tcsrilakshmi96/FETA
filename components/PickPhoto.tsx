@@ -9,6 +9,7 @@ import { fetchPhoto, type Pick } from "@/lib/picks-client";
 export default function PickPhoto({ photo, className }: { photo: Pick["photo"]; className?: string }) {
   const [uri, setUri] = useState(photo?.uri || null);
   const ref = useRef<HTMLSpanElement>(null);
+  const fellBack = useRef(false);
 
   useEffect(() => {
     if (uri || !photo?.ref || !ref.current) return;
@@ -32,9 +33,21 @@ export default function PickPhoto({ photo, className }: { photo: Pick["photo"]; 
   if (!photo) return null;
   return uri ? (
     // Google's photo address is short-lived, so it is shown as is. A list
-    // place's own picture that won't load falls back to Google's photo.
+    // place's own picture that won't load falls back to Google's photo,
+    // once: a Google photo that won't load isn't asked for again and again.
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={uri} alt="" referrerPolicy="no-referrer" draggable={false} className={className} onError={() => photo.ref && setUri(null)} />
+    <img
+      src={uri}
+      alt=""
+      referrerPolicy="no-referrer"
+      draggable={false}
+      className={className}
+      onError={() => {
+        if (!photo.ref || fellBack.current) return;
+        fellBack.current = true;
+        setUri(null);
+      }}
+    />
   ) : (
     <span ref={ref} aria-hidden="true" style={{ position: "absolute", inset: 0 }} />
   );
