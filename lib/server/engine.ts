@@ -11,6 +11,7 @@ import { becauseFor, curate, eventsFirst, pickFrom, type Curated, type CurateRes
 import { allIntents, intentWords, plainText, type Intent } from "@/lib/server/intents";
 import { inSentence, learnedKey, readTaste } from "@/lib/server/taste-reader";
 import { founderPlacesNear, listPlacesById } from "@/lib/server/feta-places";
+import { stamp, timingStart } from "@/lib/server/timing";
 import { featuredFor } from "@/lib/server/featured";
 import { guideEventsFor } from "@/lib/server/guide-events";
 import { feedEvents } from "@/lib/server/event-feeds";
@@ -129,10 +130,13 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
   // A search keeps only what was typed, like a chat search.
   const only = body.only ?? (body.search && body.note?.trim() ? "asked" : undefined);
   const db = userDb(token);
+  timingStart();
   const userId = await userIdFor(db, token);
+  stamp("signed in")
   if (!userId) return json({ error: "Not signed in" }, 401);
 
   const [taste, actionsRes] = await Promise.all([loadTaste(db, body.trip), db.from("pick_actions").select("place_id, action")]);
+  stamp("taste loaded");
   const answers = taste.answers;
   const exclude = new Set((actionsRes.data ?? []).map((r) => r.place_id as string));
   // Places they've been to, saved or skipped never come back as picks, the
@@ -249,7 +253,9 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
 
   // 2. Daily cost limits: searches, and today's estimated spend (costs.ts;
   //    the founder can change them in Vercel without a code change).
+  stamp("kept sets checked");
   const budget = await budgetToday(db);
+  stamp("budget read");
   if (budget.left <= 0 || budget.over) {
     // The set just checked is shown as it is, never checked a second time
     // (audit, 24 Nov 2026: the same places were paid for twice).
@@ -331,6 +337,7 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
   let found: CurateResult;
   let searchFailed = false;
   try {
+    stamp("loved places read");
     found = await curate({
       taste: effective,
       city,
@@ -370,7 +377,9 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
   // Events that finished while the places were found are used, even after
   // the wait ran out (audit, 24 Nov 2026: they were dropped and, marked
   // done, never joined the set later either).
+  stamp("places done");
   const allEvents = eventsDone ? await eventsFull : await allEventsPromise;
+  stamp("events done");
   // At most KIND_MAX events for any one thing they're into, and places for
   // it count those (Round 6: pottery took 5 of 8 and crowded out riding).
   const events = only && !body.search ? [] : eventsFirst([...prevEvents, ...allEvents.filter((e) => !prevEvents.some((p) => p.stored.placeId === e.stored.placeId))], need);
@@ -448,7 +457,9 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
   // Live music and comedy in Things to do are events only: with none on,
   // the banner says so, and points to the next one when there is one.
   const eventsOnly = body.category === "experiences" && !body.search ? eventKinds.filter((i) => i.def.eventsOnly && !events.some((e) => e.stored.serves?.includes(i.id) && !e.stored.event.next)) : [];
-  const nextLine = eventsOnly.length
+  // While events are still being found (they join from the phone's second
+  // ask), "nothing coming up" isn't said: a gig may still turn up.
+  const nextLine = eventsOnly.length && !late
     ? eventsOnly.map((i) => (events.some((e) => e.stored.serves?.includes(i.id)) ? `No ${inSentence(i.label)} on ${whenText}; here's the next one.` : `No ${inSentence(i.label)} on ${whenText} or coming up in Feta's events yet.`)).join(" ")
     : null;
   const missingNow = result.missing.filter((i) => !eventsOnly.includes(i));
@@ -614,6 +625,7 @@ async function eventPicks(ctx: {
     return { ...l, span, searchHtml: "", feed: true, on: l.events.filter((e) => eventPasses(e, { when: span, timeZone: city.timeZone, maxSpend })).length };
   });
   const covered = new Set(fromNotion.filter((l) => l.on >= 2).map((l) => l.intent));
+  stamp(`events: Notion read (${notion.length})`);
   let freshLeft = EVENT_SEARCHES;
   const [searches, guides] = await Promise.all([
     Promise.all(
@@ -676,6 +688,7 @@ async function eventPicks(ctx: {
       })
     : [];
 
+  stamp("events: web searches and guides done");
   // Taking turns across what they're into, so one kind doesn't fill the set.
   const lists = [...fromNotion, ...fromGuides, ...searches]
     .filter((s) => s.searchHtml || ("feed" in s && s.feed))
@@ -731,6 +744,7 @@ async function eventPicks(ctx: {
   );
   // Which of these suit this person, and why (no search, about 2 s). If
   // that fails, each was still found for something they're into.
+  stamp(`events: venues and links checked (${withVenues.length})`);
   // Her Notion events are for what their tags say, so they need no Gemini.
   const inOrder = () => withVenues.map((_, index) => ({ index, because: "", verdict: "Good if you're nearby" as const, skipUnless: undefined }));
   const chosen = withVenues.every((w) => w.e.notion) ? inOrder() : await personalizeEvents(withVenues.map((w) => w.e), tasteSummary(taste, city), body.when, withVenues.length).catch(inOrder);
@@ -898,7 +912,9 @@ async function fetaCandidates(ctx: {
     ...featuredToCheck([...featured.entries()].filter(([id]) => !ctx.exclude.has(id) && !listedIds.has(id)).map(([id, f]) => ({ id, name: f.name, tags: f.tags })), ctx.intents),
     ...(ctx.body.search ? [] : [...loved.values()].filter((c) => c.similar > 0 && !ctx.exclude.has(c.place_id)).slice(0, COMMUNITY_LOOKUPS).map((c) => c.place_id)),
   ];
+  stamp(`lists read (${known.size} from data, ${lookups.length} to check live)`);
   const live = await Promise.all([...new Set(lookups)].filter((id) => !known.has(id)).map((id) => placeDetails(id, ctx.needsDiet)));
+  stamp("list places checked live");
   const places = [...fromData.map((id) => known.get(id)!), ...live]
     .filter((p): p is Place => !!p)
     // A local favourite matched by name only: a food one must really be a place to eat or drink.

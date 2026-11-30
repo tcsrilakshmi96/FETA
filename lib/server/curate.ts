@@ -2,6 +2,7 @@ import "server-only";
 
 import type { City } from "@/lib/cities";
 import { allIntents, kindKey, matches, NOW, planSearches, type Intent } from "@/lib/server/intents";
+import { stamp } from "@/lib/server/timing";
 import { searchNearby, searchPlaces, type Place } from "@/lib/server/places";
 import {
   applyHardFilters,
@@ -145,7 +146,9 @@ export async function curate(input: CurateInput): Promise<CurateResult> {
     ...plan.searched.map((i) => text(i.query, reach(i)).then((r) => add(r, i.id))),
     ...(plan.broad ? [nearby(limit).then((r) => add(r, "popular"))] : []),
   ];
+  stamp(`lists done; Google searches: ${plan.searched.length}${plan.broad ? " + popular nearby" : ""}`);
   const settled = await Promise.allSettled(searches);
+  stamp("Google searches done");
   if (!listed.length && settled.length && settled.every((r) => r.status === "rejected")) throw (settled[0] as PromiseRejectedResult).reason;
 
   // 3. Hard filters, then what each place matches.
@@ -193,7 +196,10 @@ export async function curate(input: CurateInput): Promise<CurateResult> {
   // Gemini (founder, 30 Nov 2026: "I want the picks to be instant"): they're
   // ordered by how many of their choices each one is, then nearest, and the
   // reasons are Feta's own ("Because you love Mexican food").
-  const fromDataOnly = pool.length > 0 && !input.search && pool.every((c) => c.place.feta);
+  stamp(`pool ${pool.length}`);
+  // Feta's own order for every set (founder, 30 Nov 2026: Gemini took 7 s
+  // of 11; "Feta's own order"); Gemini still orders a trip's day plan.
+  const fromDataOnly = pool.length > 0 && !input.dayPlan;
   let ranked = fromDataOnly
     ? listOrder(pool, looked)
     : pool.length
@@ -202,6 +208,7 @@ export async function curate(input: CurateInput): Promise<CurateResult> {
           return [] as Ranked[];
         })
       : [];
+  stamp(fromDataOnly ? "ordered by Feta" : "Gemini ranked");
   const nonVeg = new Set((ranked as { nonVeg?: string[] }).nonVeg ?? []);
   if (nonVeg.size) {
     const kept = pool.filter((c) => !nonVeg.has(c.place.id));
@@ -220,13 +227,15 @@ export async function curate(input: CurateInput): Promise<CurateResult> {
   return { pool, ranked, intents: looked, fromLists: fromLists.map((i) => i.id), drops, ...(namedCandidate ? { named: namedCandidate } : {}) };
 }
 
-// List places in order without Gemini: the most of what they chose first
-// (what they asked for right now counts double), then the nearest.
+// Places in Feta's own order, without Gemini: the most of what they chose
+// first (what they asked for right now counts double), then her lists
+// before Google's, then the nearest.
 export function listOrder(pool: Candidate[], looked: Intent[]): Ranked[] {
   const weight = (c: Candidate) => (c.intents ?? []).reduce((n, id) => n + (looked.some((i) => i.id === id && NOW.includes(i.source)) ? 2 : 1), 0);
+  const listed = (c: Candidate) => (c.place.feta || c.fetaNote !== undefined || c.local || c.foundOn || c.featured || (c.lovedBy ?? 0) > 0 ? 1 : 0);
   return pool
     .map((c, index) => ({ c, index }))
-    .sort((a, b) => weight(b.c) - weight(a.c) || a.c.km - b.c.km)
+    .sort((a, b) => weight(b.c) - weight(a.c) || listed(b.c) - listed(a.c) || a.c.km - b.c.km)
     .map(({ index }) => ({ index, because: "", verdict: "Good if you're nearby" as const }));
 }
 
