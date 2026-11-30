@@ -908,11 +908,16 @@ async function fetaCandidates(ctx: {
   // lists are checked live on Google as before.
   const known = new Map(fitting.filter((f) => f.place && !ctx.exclude.has(f.placeId)).map((f) => [f.placeId, f.place!]));
   const open = (list: typeof curated) => list.filter((f) => !ctx.exclude.has(f.placeId) && !known.has(f.placeId));
+  const chosen = ctx.intents.filter((i) => i.explicit);
+  const listsCover = chosen.length > 0 && chosen.every((i) => fitting.filter((f) => known.has(f.placeId) && listServes(f, [i]).length > 0).length >= 2);
   const fromData = [...byFit(creators.filter((f) => known.has(f.placeId))), ...byFit(locals.filter((f) => known.has(f.placeId))), ...byFit(listed.filter((f) => known.has(f.placeId)))].slice(0, FROM_DATA);
   const lookups = [
     ...byFit(open(founder)).slice(0, FETA_LOOKUPS),
     ...[...byFit(open(creators)), ...byFit(open(locals)), ...byFit(open(listed))].slice(0, LOCAL_LOOKUPS),
-    ...featuredToCheck([...featured.entries()].filter(([id]) => !ctx.exclude.has(id) && !listedIds.has(id)).map(([id, f]) => ({ id, name: f.name, tags: f.tags })), ctx.intents),
+    // The day's "Featured in" guide places (no checked facts) are checked
+    // live only when her lists, shown from their data, don't already serve
+    // every choice twice (30 Nov 2026: about ₹1.7 and a second each).
+    ...(listsCover ? [] : featuredToCheck([...featured.entries()].filter(([id]) => !ctx.exclude.has(id) && !listedIds.has(id)).map(([id, f]) => ({ id, name: f.name, tags: f.tags })), ctx.intents)),
     ...(ctx.body.search ? [] : [...loved.values()].filter((c) => c.similar > 0 && !ctx.exclude.has(c.place_id)).slice(0, COMMUNITY_LOOKUPS).map((c) => c.place_id)),
   ];
   stamp(`lists read (${known.size} from data, ${lookups.length} to check live)`);
