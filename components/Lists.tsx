@@ -1,5 +1,6 @@
 "use client";
 
+import { cancelPlan } from "@/lib/share-client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import AddPlace from "@/components/AddPlace";
@@ -12,7 +13,7 @@ import { learnNotForMe } from "@/lib/taste-client";
 import { markBeen, removeFromList, saveListNote } from "@/lib/db";
 import { fetchLists, type ListItem } from "@/lib/lists-client";
 import { distanceKm, formatDistance } from "@/lib/cities";
-import { dayName, loadPlans, localDay, removePlan, type SavedPlan } from "@/lib/night-client";
+import { dayName, loadPlans, localDay, type SavedPlan } from "@/lib/night-client";
 import { clock } from "@/lib/plan";
 import { loadMyShares, newReplies, shareLink, type MyShare } from "@/lib/share-client";
 import WhosComing, { initial, replySummary } from "@/components/WhosComing";
@@ -421,7 +422,7 @@ export default function Lists() {
                           className={styles.planRemove}
                           aria-label="Remove this plan"
                           onClick={() => {
-                            removePlan(c.plan!.id);
+                            cancelPlan(c.plan!.id);
                             setPlans((all) => all.filter((x) => x.id !== c.plan!.id));
                             toast("Plan removed");
                           }}
@@ -649,6 +650,10 @@ export default function Lists() {
             setPicked([]);
           }}
           onSaved={(plan) => setPlans((all) => [plan, ...all.filter((p) => p.id !== plan.id)])}
+          onCancelled={(id) => {
+            setPlans((all) => all.filter((p) => p.id !== id));
+            toast("Plan cancelled");
+          }}
         />
       )}
       {adding && origin && (

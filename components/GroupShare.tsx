@@ -62,7 +62,7 @@ export default function GroupShare() {
   if (share === "missing") {
     return (
       <main className={styles.screen}>
-        <h1 className={styles.title}>This plan has gone.</h1>
+        <h1 className={styles.title}>This plan was called off.</h1>
         <Link href="/" className={styles.cta}>
           Get your own picks on Feta
         </Link>

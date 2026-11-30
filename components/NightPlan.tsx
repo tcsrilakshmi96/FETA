@@ -1,5 +1,6 @@
 "use client";
 
+import { cancelPlan } from "@/lib/share-client";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Mascot from "@/components/Mascot";
@@ -54,7 +55,8 @@ function startOptions(day: string): { minute: number; label: string }[] {
 
 const weekdayOf = (day: string) => new Date(`${day}T12:00:00`).getDay();
 
-export default function NightPlan({ start, origin, onClose, onSaved }: { start: NightStart; origin: Origin; onClose: () => void; onSaved: (plan: SavedPlan) => void }) {
+export default function NightPlan({ start, origin, onClose, onSaved, onCancelled }: { start: NightStart; origin: Origin; onClose: () => void; onSaved: (plan: SavedPlan) => void; onCancelled?: (id: string) => void }) {
+  const [cancelling, setCancelling] = useState(false);
   const toast = useToast();
   const router = useRouter();
   const saved = "saved" in start ? start.saved : null;
@@ -331,6 +333,32 @@ export default function NightPlan({ start, origin, onClose, onSaved }: { start: 
               Route in Google Maps
             </a>
           </div>
+          {/* A saved plan can be called off from inside it (tester, 30 Nov 2026). */}
+          {planId &&
+            (cancelling ? (
+              <div className={styles.cancelAsk} role="group" aria-label="Cancel this plan?">
+                <p>Cancel {dayName(day, false)}&apos;s plan? Anyone you shared it with will see it&apos;s called off.</p>
+                <button
+                  type="button"
+                  className={styles.cancelYes}
+                  onClick={async () => {
+                    if (await cancelPlan(planId)) {
+                      onCancelled?.(planId);
+                      onClose();
+                    }
+                  }}
+                >
+                  Yes, cancel
+                </button>
+                <button type="button" className={styles.quiet} onClick={() => setCancelling(false)}>
+                  Keep it
+                </button>
+              </div>
+            ) : (
+              <button type="button" className={styles.cancel} onClick={() => setCancelling(true)}>
+                Cancel this plan
+              </button>
+            ))}
         </>
       )}
 

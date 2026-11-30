@@ -50,6 +50,18 @@ export async function stopSharing(slugs: string[]) {
   return !error;
 }
 
+// Calling a saved plan off (tester, 30 Nov 2026: "how to cancel a plan?"):
+// its shared links stop, so friends who open them see it's called off, and
+// the plan leaves Saved → Plans.
+export async function cancelPlan(planId: string) {
+  const { data } = await supabase().from("shares").select("slug").eq("plan_id", planId);
+  const slugs = (data ?? []).map((s) => s.slug as string);
+  if (slugs.length) await stopSharing(slugs);
+  const { error } = await supabase().from("saved_plans").delete().eq("id", planId);
+  if (error) console.error("Cancelling a plan failed", error.message);
+  return !error;
+}
+
 export async function loadShare(slug: string) {
   const { data } = await supabase().rpc("get_share", { share_slug: slug });
   const row = (data ?? [])[0] as { kind: ShareKind; payload: SharePayload & ChoicePayload } | undefined;
