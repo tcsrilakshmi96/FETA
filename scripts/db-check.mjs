@@ -140,6 +140,12 @@ try {
   ok("The events cache can't be written by an account", !!cache);
   const { error: cost } = await db.from("api_costs").insert({ route: "db-check", sku: "places_photo", units: 1, est_inr: 0 });
   ok("The cost log can't be written by an account", !!cost);
+  const { error: nEvent } = await db.from("notion_events").insert({ notion_id: "00000000000000000000000000000000", city_id: "x", title: "db-check", event_date: "2026-12-01", url: "https://example.com" });
+  ok("Notion events can't be written by an account", !!nEvent);
+  const { error: nSync } = await db.rpc("sync_notion_events", { p_key: "wrong", p_events: [], p_off: [] });
+  ok("Notion events can't be synced without the server key", !!nSync);
+  const { error: nRead } = await db.from("notion_events").select("notion_id").limit(1);
+  ok("Notion events can be read", !nRead, nRead?.message);
   const { error: count } = await db.rpc("feta_love_counts", { p_place_ids: [place] });
   ok("Love counts work for a signed-in account", !count, count?.message);
 } finally {

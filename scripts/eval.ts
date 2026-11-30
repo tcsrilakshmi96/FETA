@@ -36,7 +36,8 @@ import { readSpots } from "@/lib/server/style";
 import { listFit, listServes, TAG_IDS, vibeClash, vibeOf } from "@/lib/server/list-tags";
 import { featuredToCheck } from "@/lib/server/engine";
 import { creatorLink } from "@/lib/server/feta-places";
-import { notionTags } from "@/lib/server/notion-sync";
+import { cityOf, minPriceOf, notionTags } from "@/lib/server/notion-sync";
+import { notionEventLists } from "@/lib/server/notion-events";
 import { leftNotice, limitNotice, resetTime } from "@/lib/limits";
 import { scopeCounts, todayScope } from "@/lib/profile-scope";
 import { shareSafe } from "@/lib/share-safe";
@@ -1062,6 +1063,11 @@ async function main() {
       listFit({ name: "Peter Luger", tags: ["steakhouse", "steak"] }, [want("interest_taste_tea", "Tea", "tea tasting", INTEREST_SEARCH.taste_tea)]) !== 0 && "a steakhouse fits a tea lover (part of a word matched)",
       listFit({ name: "Olive Garden", tags: ["italian chain"] }, [wantMusic]) !== 0 && "\"olive\" fits someone into live music",
       !TAG_IDS.includes("live_music") || TAG_IDS.includes("local") ? "the tag words don't follow the catalog" : false,
+      // Her Notion events are for what their tags say (founder, 30 Nov 2026)
+      ((l) => l[0].events.length !== 1 || l[0].events[0].title !== "Jazz at Windmills" || l[1].events.length !== 2)(notionEventLists([{ title: "Jazz at Windmills", venueName: "", date: "2026-12-04", time: "20:00", priceText: "", minPrice: null, url: "https://example.com/a", tags: ["live_music", "jazz"] }, { title: "Clay night", venueName: "", date: "2026-12-04", time: "", priceText: "", minPrice: null, url: "https://example.com/b", tags: ["class_pottery", "pottery"] }], [wantMusic, null])) && "a Notion event isn't offered for what its tags say (or is offered for something else)",
+      (minPriceOf("₹1,499 onwards") !== 1499 || minPriceOf("Free") !== 0 || minPriceOf("") !== null || minPriceOf("£15–£25") !== 15) && "a Notion event's ticket price is misread",
+      // A Notion event filed under a country is in the city its area names, in that country (30 Nov 2026)
+      ((c) => c("New York")?.name !== "New York City" || c("Montreal")?.country !== "CA" || c("Poland", "Krakow - Old Town")?.name !== "Kraków" || c("Peru", "Centro de Lima")?.name !== "Lima" || c("Nigeria", "Lagos Island")?.name !== "Lagos" || c("Korea", "University Road")?.country === "US" || c("Vietnam") !== null)((City: string, Area = "") => cityOf({ City, Area })) && "a Notion event's city is misread from its City or Area",
       // Feta Picks match the vibe too (founder, 24 Nov 2026; user test: Barbara)
       !vibeClash({ tags: ["casual", "lebanese", "mezze"] }, vibeOf({ own: ["quiet, elegant places, nothing loud"] })) && "a casual chain is a Feta Pick for someone who said elegant",
       !vibeClash({ tags: ["buzzing", "cocktails"] }, vibeOf({ own: ["quiet, elegant places, nothing loud"] })) && "a buzzing bar is a Feta Pick for someone who said quiet",

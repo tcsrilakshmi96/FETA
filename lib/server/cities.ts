@@ -58,6 +58,16 @@ export function searchCities(query: string, limit = 8): (City & { matched?: stri
     .map(({ row, matched }) => ({ ...toCity(row), ...(matched ? { matched } : {}) }));
 }
 
+// The city a name means exactly, as a list or a person writes it: accents
+// and a trailing "City" don't matter ("Montreal", "New York", "Quebec
+// City"), a country or region ("Vietnam", "Bay Area") means none.
+export function cityNamed(name: string): City | null {
+  const q = fold(name).replace(/\s+city$/, "");
+  if (q.length < 2) return null;
+  const same = (n: string | undefined) => !!n && fold(n).replace(/\s+city$/, "") === q;
+  return searchCities(q, 3).find((c) => same(c.name) || same(c.matched)) ?? null;
+}
+
 export function cityById(id: string | undefined | null): City | null {
   const n = Number((id ?? "").replace(/^gn:/, ""));
   const row = n ? rows.find((r) => r[0] === n) : undefined;
@@ -102,6 +112,19 @@ export function cityAt(point: { lat: number; lng: number }): City | null {
   }
   const row = biggestClose ?? nearest?.row;
   return row ? toCity(row) : null;
+}
+
+// The country a place name is in when it names a country or one of its
+// states ("Poland" → PL, "Korea" → KR, "US (nationwide)" → US,
+// "Karnataka" → IN), else null ("Bay Area", "Siberia").
+export function countryCodeOf(name: string): string | null {
+  const q = fold(name.replace(/\(.*?\)/g, ""));
+  if (q.length < 2) return null;
+  if (q.length === 2 && countries[q.toUpperCase()]) return q.toUpperCase();
+  const all = Object.entries(countries);
+  const byName = all.find(([, [n]]) => fold(n) === q) ?? (q === "korea" ? all.find(([c]) => c === "KR") : all.find(([, [n]]) => fold(n).startsWith(`${q} `)));
+  if (byName) return byName[0];
+  return rows.find((row) => fold(row[2]) === q)?.[3] ?? null;
 }
 
 // A country's name ("Japan", "Viet Nam"), for telling a trip to a whole

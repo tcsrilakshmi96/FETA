@@ -673,5 +673,15 @@
   "kind": "column",
   "name": "founder_places.notion_id",
   "file": "20261129120000_notion_picks.sql"
+ },
+ {
+  "kind": "function",
+  "name": "sync_notion_events",
+  "file": "20261130120000_notion_events.sql"
+ },
+ {
+  "kind": "table",
+  "name": "notion_events",
+  "file": "20261130120000_notion_events.sql"
  }
 ]

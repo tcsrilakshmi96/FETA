@@ -14,6 +14,7 @@ import { founderPlacesNear } from "@/lib/server/feta-places";
 import { featuredFor } from "@/lib/server/featured";
 import { guideEventsFor } from "@/lib/server/guide-events";
 import { feedEvents } from "@/lib/server/event-feeds";
+import { notionEventLists, notionEventsFor } from "@/lib/server/notion-events";
 import { cityCalendar, eventLinkLands, eventPasses, findEvents, findVenue, isPage, personalizeEvents, siteName, type EventSpan, type FoundEvent } from "@/lib/server/events";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { listFit, listServes, vibeClash, vibeOf } from "@/lib/server/list-tags";
@@ -589,6 +590,17 @@ async function eventPicks(ctx: {
   // already searched in the city today are free and always used. The order
   // of kinds turns with each set, so every interest gets its search in turn
   // (founder, 23 Nov 2026: a fresh list paid for 3.5 event searches).
+  // The founder's Notion events, checked by her agents (notion-events.ts),
+  // come first, each for the things they're into that its tags serve; a
+  // kind they already cover (2 or more on in the window) isn't searched for
+  // on the web that set (founder, 30 Nov 2026: less reliance on Google).
+  const maxSpend = spendUpperBound(taste.answers, city);
+  const notion = await notionEventsFor(db, city).catch(() => []);
+  const fromNotion = notionEventLists(notion, kinds).map((l) => {
+    const span = (l.intent?.def.ahead ? "week" : body.when) as EventSpan;
+    return { ...l, span, searchHtml: "", feed: true, on: l.events.filter((e) => eventPasses(e, { when: span, timeZone: city.timeZone, maxSpend })).length };
+  });
+  const covered = new Set(fromNotion.filter((l) => l.on >= 2).map((l) => l.intent));
   let freshLeft = EVENT_SEARCHES;
   const [searches, guides] = await Promise.all([
     Promise.all(
@@ -614,6 +626,7 @@ async function eventPicks(ctx: {
       }
       const { data: cached } = await db.from("events_cache").select("events, search_html").eq("key", key).maybeSingle();
       if (cached) return { intent, span, events: cached.events as FoundEvent[], searchHtml: cached.search_html as string };
+      if (covered.has(intent)) return { intent, span, events: [] as FoundEvent[], searchHtml: "" };
       if (freshLeft <= 0) return { intent, span, events: [] as FoundEvent[], searchHtml: "" };
       freshLeft--;
       // One search per kind and city at a time (audit, 24 Nov 2026: two at
@@ -651,8 +664,7 @@ async function eventPicks(ctx: {
     : [];
 
   // Taking turns across what they're into, so one kind doesn't fill the set.
-  const maxSpend = spendUpperBound(taste.answers, city);
-  const lists = [...fromGuides, ...searches]
+  const lists = [...fromNotion, ...fromGuides, ...searches]
     .filter((s) => s.searchHtml || ("feed" in s && s.feed))
     .map((s) =>
       s.events
