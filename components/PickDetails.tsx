@@ -1,5 +1,6 @@
 "use client";
 
+import WaitFun from "@/components/WaitFun";
 import BackArrow from "@/components/BackArrow";
 import PickPhoto from "@/components/PickPhoto";
 import { logEvent } from "@/lib/db";
@@ -166,7 +167,7 @@ export default function PickDetails({
           <>
             <p className={styles.label}>{pick.kind === "DO" ? "HIGHLIGHTS" : "WHAT TO ORDER"}</p>
             {notes === null ? (
-              <p className={styles.loading}>Reading what people say…</p>
+              <WaitFun kind={pick.kind === "DO" ? "highlights" : "order"} compact />
             ) : (
               <>
                 <ol className={styles.notes}>

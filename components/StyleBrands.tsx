@@ -1,5 +1,6 @@
 "use client";
 
+import WaitFun from "@/components/WaitFun";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { StyleFigure, StyleHead } from "@/components/StyleKit";
@@ -330,9 +331,10 @@ export default function StyleBrands() {
           {found ? (
             // Homegrown only holds here too.
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {found.loading && <WaitFun kind="brands" compact onLight />}
               <span className={s.small}>
                 {found.loading
-                  ? "Looking through brands…"
+                  ? ""
                   : results.length === 0
                     ? `No brand in Feta's library for ${country} says it makes “${found.q}” yet, within your budget.`
                     : found.exact
@@ -358,8 +360,9 @@ export default function StyleBrands() {
               </button>
             ))}
           </div>
+          {all === null && <WaitFun kind="brands" compact onLight />}
           <span className={s.small}>
-            {all === null ? "Finding brands…" : tab === FOR_YOU ? `All your styles mixed: brands that fit more of them come first. ${shown.length} in ${country}.` : `Only ${lens?.short.toLowerCase()} brands, in ${country}, within your budget. ${shown.length} found.`}
+            {all === null ? "" : tab === FOR_YOU ? `All your styles mixed: brands that fit more of them come first. ${shown.length} in ${country}.` : `Only ${lens?.short.toLowerCase()} brands, in ${country}, within your budget. ${shown.length} found.`}
           </span>
 
           {/* The first few, hanging on a line. */}

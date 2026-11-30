@@ -8,7 +8,7 @@ import styles from "./WaitFun.module.css";
 // do you wanna play tic tac toe?"). A clock counts down the usual wait, a
 // line changes every few seconds, and past the usual time it says so
 // honestly. With `game`, tic-tac-toe against Feta while they wait.
-export type WaitKind = "picks" | "plan" | "read" | "draw" | "look";
+export type WaitKind = "picks" | "plan" | "read" | "draw" | "look" | "order" | "highlights" | "brands";
 
 const WAIT: Record<WaitKind, { seconds: number; lines: string[] }> = {
   picks: {
@@ -26,6 +26,20 @@ const WAIT: Record<WaitKind, { seconds: number; lines: string[] }> = {
   draw: {
     seconds: 10,
     lines: ["Drawing this look…", "Picking the colours…", "Adding the shoes…"],
+  },
+  // Smaller waits get the same clock, so it's plain Feta is at work (tester,
+  // 30 Nov 2026: "where the AI is fetching something it's not obvious").
+  order: {
+    seconds: 6,
+    lines: ["Reading what people order here…", "Picking the dishes people come back for…"],
+  },
+  highlights: {
+    seconds: 6,
+    lines: ["Reading what people say about it…", "Finding what not to miss…"],
+  },
+  brands: {
+    seconds: 10,
+    lines: ["Finding brands for you…", "Checking they sell where you are…", "Keeping to your budget…"],
   },
   // Three complete looks take about 20–30 s (founder, 23 Nov 2026: a 5 s
   // countdown, then a long wait).
