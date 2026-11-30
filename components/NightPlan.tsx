@@ -26,7 +26,16 @@ import styles from "./NightPlan.module.css";
 
 export type NightStart = { ids: string[]; extraIds: string[] } | { saved: SavedPlan };
 
-const STARTS = [12 * 60, 16 * 60, 18 * 60, 20 * 60];
+// Any time of day, by name (tester, 30 Nov 2026: "planning only around
+// nights feels restrictive, what if it's lunch I want to plan"). The order
+// follows the time: a lunch at noon, dinner only in the evening (night-plan.ts).
+const STARTS = [
+  { minute: 9 * 60, name: "Breakfast" },
+  { minute: 12 * 60 + 30, name: "Lunch" },
+  { minute: 15 * 60, name: "Afternoon" },
+  { minute: 18 * 60, name: "Evening" },
+  { minute: 20 * 60 + 30, name: "Late night" },
+];
 const ROLL_MS = 1400;
 const ROW = 78; // a ticket and the walk or ride under it
 
@@ -49,8 +58,9 @@ function dayOptions() {
 }
 
 function startOptions(day: string): { minute: number; label: string }[] {
-  if (day !== localDay(new Date())) return STARTS.map((m) => ({ minute: m, label: minuteClock(m) }));
-  return [{ minute: nowMinute(), label: "Now" }, ...STARTS.filter((m) => m > nowMinute()).map((m) => ({ minute: m, label: minuteClock(m) }))];
+  const named = (list: typeof STARTS) => list.map((s) => ({ minute: s.minute, label: `${s.name} · ${minuteClock(s.minute)}` }));
+  if (day !== localDay(new Date())) return named(STARTS);
+  return [{ minute: nowMinute(), label: "Now" }, ...named(STARTS.filter((s) => s.minute > nowMinute()))];
 }
 
 const weekdayOf = (day: string) => new Date(`${day}T12:00:00`).getDay();
@@ -205,7 +215,7 @@ export default function NightPlan({ start, origin, onClose, onSaved, onCancelled
               </button>
             ))}
           </div>
-          <p className={sheet.label}>Starting around</p>
+          <p className={sheet.label}>When in the day</p>
           <div className={sheet.chips}>
             {starts.map((s) => (
               <button key={s.label} type="button" className={s.minute === startAt ? sheet.on : ""} aria-pressed={s.minute === startAt} onClick={() => setStartAt(s.minute)}>
@@ -251,7 +261,7 @@ export default function NightPlan({ start, origin, onClose, onSaved, onCancelled
               <span className={styles.die}>
                 <Mascot pose="cheer" size={92} limbs={false} />
               </span>
-              <p>Plotting your {dayName(day) === "Tonight" ? "night" : dayName(day)}…</p>
+              <p>Plotting your {dayName(day) === "Tonight" ? "evening" : dayName(day) === "Today" ? "day" : dayName(day)}…</p>
               <span className={styles.checks}>
                 <span>✓ {dayName(day)}&apos;s hours checked</span>
                 <span>✓ Early closers first, dinner last</span>
@@ -518,7 +528,7 @@ function EditList({
     <>
       <header className={styles.head}>
         <h1>
-          Edit your <i>night</i>
+          Edit your <i>plan</i>
         </h1>
         <small>Drag ⋮⋮ to reorder · swipe left to remove</small>
         <span className={styles.tools}>

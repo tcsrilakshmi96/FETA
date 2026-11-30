@@ -336,13 +336,13 @@ export default function Lists() {
           <button type="button" className={styles.planNight} onClick={() => router.push("/picks")}>
             <span aria-hidden="true">🧀</span>
             <span>
-              <strong>Save one more to plan a night</strong>
+              <strong>Save one more to plan an outing</strong>
               <span>With 2 or more, Feta puts them in order, with a route. Find one ›</span>
             </span>
           </button>
         )}
 
-        {/* Plan a night (founder, 17 Nov 2026): tick 2 to 5, then plan. */}
+        {/* Plan an outing (founder, 17 Nov 2026; any time of day since 30 Nov 2026): tick 2 to 5, then plan. */}
         {tab === "want" && (items ?? []).filter(plannable).length >= 2 &&
           (picking ? (
             <div className={styles.pickHint}>
@@ -361,7 +361,7 @@ export default function Lists() {
             <button type="button" className={styles.planNight} onClick={() => setPicking(true)}>
               <span aria-hidden="true">🧀</span>
               <span>
-                <strong>Plan a night</strong>
+                <strong>Plan an outing</strong>
                 <span>Tick places and Feta puts them in order, with a route.</span>
               </span>
             </button>
@@ -375,7 +375,7 @@ export default function Lists() {
                 <p className={styles.emptyTitle}>
                   No plans <strong>yet.</strong>
                 </p>
-                <p className={styles.emptyText}>In Want to try, tap Plan a night, tick a few places, and Feta puts them in order with a route.</p>
+                <p className={styles.emptyText}>In Want to try, tap Plan an outing, tick a few places, and Feta puts them in order with a route.</p>
               </div>
             ) : (
               [upcoming, done].map((group, gi) => group.length > 0 && (

@@ -817,6 +817,9 @@ async function main() {
   const eat = (name: string, lat: number): NightPlace => ({ placeId: name, name, area: "", kind: "EAT", light: false, lat, lng: 77.6, mapsUri: "" });
   const two = planNight([eat("Koriken", 12.97), eat("Vilva Bhavan", 12.971)], 1, 18 * 60);
   if (two.stops.length !== 1 || !/second dinner/.test(two.problems[0]?.why ?? "")) nightFails.push("two dinners stacked in Plan a night");
+  // Plan an outing at lunch: the meal is at lunchtime, never pushed to dinner (tester, 30 Nov 2026).
+  const lunch = planNight([eat("Mavalli Tiffin Rooms", 12.95)], 1, 12 * 60 + 30);
+  if (lunch.stops[0]?.at === undefined || lunch.stops[0].at > 13 * 60 + 30) nightFails.push(`a lunch outing put the meal at ${lunch.stops[0]?.at} instead of lunchtime`);
   // What they said beats a guess: a price word read from loved places is never searched (traveller, 23 Nov 2026).
   const plain = plainRead({ label: "Upscale Asian Fine Dining", query: "upscale asian fine dining restaurant", from: "loved" });
   if (plain.length !== 1 || /upscale|fine/i.test(plain[0].label + plain[0].query)) nightFails.push(`"Upscale Asian Fine Dining" kept its price words (${JSON.stringify(plain)})`);

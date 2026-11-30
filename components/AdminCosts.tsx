@@ -63,7 +63,7 @@ const WHAT: Record<string, string> = {
   area: "Typing an area",
   feta_picks: "★ Feta Picks sheet",
   plan: "Plan my evening",
-  night_plan: "Plan a night",
+  night_plan: "Plan an outing",
   surprise: "Surprise me",
   ask: "Ask Feta reply",
   ask_search: "Ask Feta search",
