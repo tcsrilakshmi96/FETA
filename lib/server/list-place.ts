@@ -29,15 +29,19 @@ export type ListFacts = {
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 type Period = { open: { day: number; hour: number; minute: number }; close: { day: number; hour: number; minute: number } };
 
-// "Mon-Fri 08:00-22:30; Sat-Sun 07:00-23:30", "Tue closed", "Fri-Sat
-// 18:00-02:00", "Mon & Wed-Sat 12:00-15:00 and 17:00-22:00", "8am–12am",
-// "Tue-Sat from 17:00", "11:30-late". Null when it can't be read for sure
+// "Mon-Fri 08:00-22:30; Sat-Sun 07:00-23:30" (or with commas between the
+// days), "Tue closed", "Fri-Sat 18:00-02:00", "Mon & Wed-Sat 12:00-15:00 and
+// 17:00-22:00", "Tue/Thu 10:00-18:00", "8am–12am", "Tue-Sat from 17:00",
+// "11:30-late", "Open 24 hours". Null when it can't be read for sure
 // (seasons, "by appointment"): Feta then says "Hours not available".
 export function parseTimings(text: string): Period[] | null {
+  if (/^\s*(open )?(24 ?hours|24\/7|always open)\s*(\([^)]*\))?\s*$/i.test(text)) return parseTimings("Mon-Sun 00:00-24:00");
   let s = text
     .toLowerCase()
     .replace(/\([^)]*\)/g, " ")
-    .replace(/\b(sun|mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?)day\b/g, (_w, d: string) => d.slice(0, 3))
+    .replace(/,? ?(and )?(public |bank )?holidays?\b/g, "")
+    .replace(/\b(sun|mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?)days?\b/g, (_w, d: string) => d.slice(0, 3))
+    .replace(/\b(sun|mon|tue|wed|thu|fri|sat)\/(?=(sun|mon|tue|wed|thu|fri|sat)\b)/g, "$1, ")
     .replace(/\b(timings?|hours|open)\s*:?\s*/g, "")
     .replace(/\b(daily|every ?day)\b/g, "mon-sun")
     .replace(/\b(breakfast|brunch|lunch|dinner|bar|kitchen|cafe|restaurant)\b\s*/g, "")
@@ -51,6 +55,8 @@ export function parseTimings(text: string): Period[] | null {
     .replace(/(\d) ?(am|pm)\b/g, "$1$2")
     .replace(/(\d{1,2}):(\d{2})(am|pm)/g, "$1$2$3")
     .replace(/\s+/g, " ")
+    // "Mon-Sat 11:00-20:00, Sun 12:00-18:00": a comma after hours starts the next days
+    .replace(/(\d|am|pm|late|midnight|closed), (?=(sun|mon|tue|wed|thu|fri|sat)\b)/g, "$1; ")
     .trim();
   if (!s || /[a-z]{3}-[a-z]{3}:|jan|feb|apr|may|jun|jul|aug|sep|oct|nov|dec|season|appointment|varies|seasonal/.test(s)) return null;
   if (/^(open )?(24 ?hours|24\/7|always open)$/.test(s)) s = "mon-sun 00:00-24:00";
