@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { City } from "@/lib/cities";
-import { allIntents, kindKey, matches, NOW, planSearches, type Intent } from "@/lib/server/intents";
+import { activityHere, allIntents, kindKey, matches, NOW, planSearches, type Intent } from "@/lib/server/intents";
 import { stamp } from "@/lib/server/timing";
 import { searchNearby, searchPlaces, type Place } from "@/lib/server/places";
 import {
@@ -166,7 +166,7 @@ export async function curate(input: CurateInput): Promise<CurateResult> {
     anyHours: input.dayPlan,
     at: input.at,
     evening: input.evening,
-    foodDrinkOk: (p) => matched(p).some((id) => looked.find((i) => i.id === id)?.def.foodDrink),
+    foodDrinkOk: (p) => matched(p).some((id) => { const i = looked.find((x) => x.id === id); return !!i?.def.foodDrink && (activityHere(p, i) || (byTags.get(p.id)?.includes(id) ?? false)); }),
     drinkOk: (p) => category === "experiences" && matched(p).some((id) => looked.find((i) => i.id === id)?.def.drinkPlace),
     untypedOk: (p) => matched(p).length > 0,
     reachKm: (p) => Math.max(limit, ...looked.filter((i) => matched(p).includes(i.id)).map(reach)),

@@ -193,6 +193,18 @@ export function specificCuisine(type: string) {
 
 const words = (q: string) => q.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 3 && !["restaurant", "food", "with", "place", "near", "cafe", "small", "local"].includes(w));
 
+// A thing to do held at a café, bar or restaurant (board games, a book
+// café, karaoke) really happens at this place: Google types it so, or its
+// name says it ("Dice & Board Game Café"). Being returned by the search isn't
+// enough: "book cafe" brings back ordinary cafés (founder, 1 Dec 2026: a
+// café and a bar in Things to do).
+export function activityHere(place: Place, intent: Intent) {
+  const types = [place.primaryType ?? "", ...(place.types ?? [])].filter(Boolean);
+  if (intent.def.types && types.some((t) => intent.def.types!.test(t))) return true;
+  const name = (place.displayName?.text ?? "").toLowerCase();
+  return words(intent.query).filter((w) => !["bars", "club", "venue", "show", "night", "live"].includes(w)).some((w) => name.includes(w));
+}
+
 // Strong evidence (the place's type) counts wherever it was found. A place
 // found by the intent's own search counts too, unless it's clearly another
 // cuisine (an Indian place from a "thai restaurant" search) or a thing to
