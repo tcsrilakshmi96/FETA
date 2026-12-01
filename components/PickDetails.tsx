@@ -32,11 +32,10 @@ export function lovedLabel(n?: number) {
 // local favourite (founder, 19 Nov 2026; never says where the list came
 // from), featured in a city guide (the link is in its details), or an event
 // found on one of the city's sites from her list (founder, 22 Nov 2026), or a
-// creator's video or post (founder, 29 Nov 2026: "found on youtube"; the link is in its details).
+// creator's video or post is shown with no label (founder, 29 Nov 2026).
 export function curatedLabel(p: { lovedBy?: number; local?: boolean; foundOn?: { site: string }; featured?: { guide: string }; event?: { site: string; fromList?: boolean; next?: string } }) {
   if (p.event?.next) return `Next ${p.event.next}`;
   if (p.event?.fromList) return `📍 Found on ${p.event.site} · Feta's guide list`;
-  if (p.foundOn) return `▶ Found on ${p.foundOn.site}`;
   return lovedLabel(p.lovedBy) ?? (p.local ? "📍 Local favourite" : p.featured ? `📰 Featured in ${p.featured.guide}` : null);
 }
 
@@ -118,13 +117,8 @@ export default function PickDetails({
             <p className={styles.fetaNote}>“{pick.fetaNote}”</p>
           </>
         )}
-        {pick.foundOn ? (
-          <a className={styles.loved} href={pick.foundOn.url} target="_blank" rel="noopener noreferrer">
-            ▶ Found on {pick.foundOn.site} ↗
-          </a>
-        ) : (
-          !pick.featured && curatedLabel(pick) && <p className={styles.loved}>{curatedLabel(pick)}</p>
-        )}
+        {/* No "Found on Instagram / YouTube" (founder, 29 Nov 2026); Local favourite stays. */}
+        {!pick.featured && curatedLabel(pick) && <p className={styles.loved}>{curatedLabel(pick)}</p>}
         {/* Only when there's something real to say (reasons can be empty by design). */}
         {(pick.because || pick.chips.length > 0) && (
           <>
