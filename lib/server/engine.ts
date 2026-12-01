@@ -457,7 +457,7 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
   // Said plainly when something they asked for found nothing that fits.
   // "No quiet upscale bars near you today." (user test, 24 Nov 2026: "No
   // Upscale Quiet Bars near you that fits today.")
-  // Live music and comedy in Things to do are events only: with none on,
+  // Live music in Things to do is events only (comedy clubs stay as places): with none on,
   // the banner says so, and points to the next one when there is one.
   const eventsOnly = body.category === "experiences" && !body.search ? eventKinds.filter((i) => i.def.eventsOnly && !events.some((e) => e.stored.serves?.includes(i.id) && !e.stored.event.next)) : [];
   // While events are still being found (they join from the phone's second
