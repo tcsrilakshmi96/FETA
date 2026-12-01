@@ -21,7 +21,7 @@ import { CHECK_IN_AFTER, minuteClock, planIsOver } from "@/lib/night-plan";
 import { loadOrigin, type Origin } from "@/lib/origin";
 import { NightCheckIn } from "@/components/CheckIn";
 import { placeName, saveBeen, VERDICTS, VISITS, type Verdict, type Visits } from "@/lib/my-places";
-import { loadTrips } from "@/lib/trip-client";
+import { deleteTrip, loadTrips } from "@/lib/trip-client";
 import { addWeekendWish, loadWishes, removeWeekendWish, thisSaturday, tickWeekend, type Wish } from "@/lib/weekend-client";
 import styles from "./Lists.module.css";
 import { eventLinkLabel } from "@/lib/event-links";
@@ -276,9 +276,11 @@ export default function Lists() {
   // Removed with Undo (founder, 29 Nov 2026): it leaves the list at once,
   // and is deleted only once the Undo has gone, so Undo brings it back
   // exactly as it was, note and rating included.
-  function remove() {
-    if (!open) return;
-    const item = open;
+  // Also from the ✕ on its row (founder, 1 Dec 2026: "there is no way to
+  // remove that from there"; Remove was only inside the place's sheet).
+  function remove(from?: ListItem) {
+    const item = from ?? open;
+    if (!item) return;
     let undone = false;
     update(item.placeId, item.list, null);
     setOpen(null);
@@ -291,6 +293,24 @@ export default function Lists() {
         undone = true;
         window.clearTimeout(timer);
         setItems((all) => (all && !all.some((i) => i.placeId === item.placeId && i.list === item.list) ? [item, ...all] : all));
+      },
+    });
+  }
+
+  // A trip leaves at once and is deleted once the Undo has gone (founder,
+  // 1 Dec 2026: "how do i delete this varkala plan").
+  function removeTrip(trip: { id: string; title: string }) {
+    let undone = false;
+    setTrips((all) => all.filter((x) => x.id !== trip.id));
+    const timer = window.setTimeout(() => {
+      if (!undone) void deleteTrip(trip.id);
+    }, 5500);
+    toast("Trip removed", {
+      label: "Undo",
+      run: () => {
+        undone = true;
+        window.clearTimeout(timer);
+        setTrips((all) => (all.some((x) => x.id === trip.id) ? all : [trip, ...all]));
       },
     });
   }
@@ -458,9 +478,14 @@ export default function Lists() {
         {tab === "want" && trips.length > 0 && (
           <div className={styles.trips}>
             {trips.map((t) => (
-              <button key={t.id} type="button" onClick={() => router.push(`/trip/${t.id}`)}>
-                ✈ {t.title} ›
-              </button>
+              <span key={t.id} className={styles.trip}>
+                <button type="button" onClick={() => router.push(`/trip/${t.id}`)}>
+                  ✈ {t.title} ›
+                </button>
+                <button type="button" className={styles.tripRemove} aria-label={`Remove ${t.title}`} onClick={() => removeTrip(t)}>
+                  ✕
+                </button>
+              </span>
             ))}
           </div>
         )}
@@ -556,6 +581,7 @@ export default function Lists() {
               {shown.map((item, i) => (
                 <li
                   key={`${item.list}:${item.placeId}`}
+                  className={styles.planRow}
                   style={{ animationDelay: `${i * 0.05}s` }}
                 >
                   <button
@@ -609,6 +635,11 @@ export default function Lists() {
                       </span>
                     )}
                   </button>
+                  {!picking && (
+                    <button type="button" className={styles.planRemove} aria-label={`Remove ${item.name}`} onClick={() => remove(item)}>
+                      ✕
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -803,7 +834,7 @@ export default function Lists() {
               <button
                 type="button"
                 className={styles.danger}
-                onClick={remove}
+                onClick={() => remove()}
                 style={{
                   gridColumn: open.list === "been" ? "auto" : "1 / -1",
                 }}

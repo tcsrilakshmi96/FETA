@@ -466,6 +466,22 @@
   margin-top: 14px;
 }
 
+.trip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 99px;
+  background: rgba(255, 176, 32, 0.22);
+}
+
+.trip .tripRemove {
+  min-height: 40px;
+  width: 36px;
+  padding: 0;
+  background: none;
+  font-size: 11px;
+  color: rgba(var(--inkRGB), 0.55);
+}
+
 .trips button {
   min-height: 40px;
   padding: 0 14px;
@@ -473,6 +489,11 @@
   background: rgba(255, 176, 32, 0.22);
   font-size: 14px;
   font-weight: 500;
+}
+
+.trip button {
+  background: none;
+  padding-right: 4px;
 }
 
 /* Plan a night: the button, the tick mode and saved plans. */
