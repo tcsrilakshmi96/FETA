@@ -175,7 +175,8 @@ export default function Home() {
   // one outing (tester, 26 Nov 2026).
   // Each visit leads with the next of the top 3 (founder, 1 Dec 2026: the
   // same place led Home every time).
-  const lead3 = (slot: Slot | undefined) => (slot && slot.picks.length ? slot.picks[turn % Math.min(3, slot.picks.length)] : undefined);
+  // The first visit leads with the best fit (visits are counted from 1).
+  const lead3 = (slot: Slot | undefined) => (slot && slot.picks.length ? slot.picks[Math.max(0, turn - 1) % Math.min(3, slot.picks.length)] : undefined);
   const eatTop = wantsFood && wantsDo && food && !food.loading ? lead3(food) : undefined;
   const apart = (p: Pick) =>
     eatTop && eatTop.lat !== undefined && eatTop.lng !== undefined && p.lat !== undefined && p.lng !== undefined
