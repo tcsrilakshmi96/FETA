@@ -144,6 +144,11 @@ export async function syncNotionEvents(db: SupabaseClient, opts: { limit?: numbe
   return report;
 }
 
+// Google's place IDs are letters, digits, "_" and "-", and never only digits.
+export function googlePlaceId(id: string) {
+  return /^[A-Za-z0-9_-]{16,300}$/.test(id) && !/^\d+$/.test(id);
+}
+
 // How a Notion pick is labelled in Feta (founder, 29-30 Nov 2026): a
 // YouTube video or Instagram post is a creator's ("▶ Found on …", with the
 // post's link), Reddit is a local favourite, and a guide or article ("Other")
@@ -231,7 +236,10 @@ export async function syncNotionPlaces(db: SupabaseClient, opts: { city?: string
       wait(`not a city Feta knows (${cityName || "empty"})`, name);
       continue;
     }
-    let placeId = text(p["Google Place ID"]);
+    // A Google place ID is never only digits (founder, 1 Dec 2026: 966 rows
+    // carried a page number from Instagram or a guide); one that isn't
+    // Google's is looked up like a missing one.
+    let placeId = googlePlaceId(text(p["Google Place ID"])) ? text(p["Google Place ID"]) : "";
     if (!placeId) {
       placeId = (await placeIdFor([name, text(p.Area), city.name].filter(Boolean).join(", "), city)) ?? "";
       if (!placeId) {

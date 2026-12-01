@@ -25,7 +25,7 @@ import { applyHardFilters, hostVenue, somewhereToGo, trustedRating, rulesBroken,
 import { planEvenings } from "@/lib/plan";
 import { planIsOver, planNight, roomForOne, type NightPlace } from "@/lib/night-plan";
 import { CATALOGUE, fakeDetails } from "@/lib/server/fake-places";
-import { AT_A_BAR, inSentence, plainRead, readTaste } from "@/lib/server/taste-reader";
+import { AT_A_BAR, forThingsToDo, inSentence, plainRead, readTaste } from "@/lib/server/taste-reader";
 import { tasteFingerprint } from "@/lib/server/taste";
 import { cuisinesFor, swipeCards } from "@/lib/swipes";
 import { readdirSync, readFileSync } from "node:fs";
@@ -37,7 +37,7 @@ import { readSpots } from "@/lib/server/style";
 import { listFit, listServes, TAG_IDS, vibeClash, vibeOf } from "@/lib/server/list-tags";
 import { featuredToCheck } from "@/lib/server/engine";
 import { creatorLink } from "@/lib/server/feta-places";
-import { cityOf, listSource, minPriceOf, notionTags, pinOf, POST_LINK } from "@/lib/server/notion-sync";
+import { cityOf, googlePlaceId, listSource, minPriceOf, notionTags, pinOf, POST_LINK } from "@/lib/server/notion-sync";
 import { listPlace, parseTimings } from "@/lib/server/list-place";
 import { notionEventLists } from "@/lib/server/notion-events";
 import { leftNotice, limitNotice, resetTime } from "@/lib/limits";
@@ -1085,6 +1085,8 @@ async function main() {
       ((t) => t("Mon-Fri 08:00-22:30; Sat-Sun 07:00-23:30")?.length !== 7 || t("Mon & Wed-Sat 13:00-22:00; closed Tue")?.length !== 5 || t("Fri-Sat 18:00-02:00")?.[0].close.day !== 6 || t("Daily 11:00 AM – 11:00 PM")?.[0].close.hour !== 23 || t("Apr-Sep: Mon-Sun 12:30-23:30") !== null || t("Mon-Sat 11:00-20:00, Sun 12:00-18:00")?.length !== 7 || t("Tue/Wed/Fri 10:00-18:00, Sat 11:00-20:00")?.length !== 4 || t("Mon-Fri 8:00 AM-5:00 PM; Sat-Sun and public holidays 8:00 AM-6:00 PM")?.length !== 7 || t("Open 24 hours (per own site)")?.length !== 7 || t("Sundays 9:00 AM-4:00 PM")?.[0].open.day !== 0)(parseTimings) && "a Notion place's timings are read wrong",
       (AT_A_BAR.test("cocktail bars") || AT_A_BAR.test("specialty cafes") || !AT_A_BAR.test("karaoke bars") || !AT_A_BAR.test("board game cafes")) && "a bar or café read from places they love lets bars and cafés into Things to do",
       somewhereToGo(listPlace({ place_id: "x1234567890", name: "Off Beat Cafe", kind: "DO", tags: ["cafe", "art_culture", "quiet"], lat: 12.97, lng: 77.59 }, searchCities("Bengaluru", 1)[0]), "experiences") && "a Notion café filed as Do shows in Things to do",
+      (googlePlaceId("1332967594202378") || !googlePlaceId("ChIJrULFmP0XrjsRln0tgA4F-y0")) && "a page number from Instagram is taken as a Google place ID",
+      (forThingsToDo({ label: "quiet cafes", query: "quiet cafe with good coffee" }) || !forThingsToDo({ label: "board game cafes", query: "board game cafe" }) || !forThingsToDo({ label: "pottery", query: "pottery class" })) && "a café they love is searched in Things to do (and can only say none found)",
       ((i: Intent) => activityHere({ id: "o", primaryType: "cafe", displayName: { text: "Off Beat Cafe" } } as Place, i) || !activityHere({ id: "b", primaryType: "cafe", displayName: { text: "The Book Nook Cafe" } } as Place, i))({ id: "side_unwind", label: "book cafe", reason: "", query: "book cafe", def: { searches: ["book cafe"], types: /book/, foodDrink: true }, explicit: false, source: "side", food: false } as Intent) && "an ordinary café found by a book café search counts as a thing to do",
       (!mainlyNonVeg({ id: "a", displayName: { text: "Shivaji Military Hotel" } } as Place) || !mainlyNonVeg({ id: "b", displayName: { text: "Sushi Zen" } } as Place) || !mainlyNonVeg({ id: "c", displayName: { text: "Istanbul Döner" } } as Place) || mainlyNonVeg({ id: "d", displayName: { text: "Vidyarthi Bhavan" } } as Place) || !mainlyNonVeg(listPlace({ place_id: "x1234567891", name: "Coastal Kitchen", kind: "EAT", tags: ["seafood", "regional"], lat: 12.97, lng: 77.59 }, searchCities("Bengaluru", 1)[0]))) && "a meat- or fish-led place (by name, or a Notion place by its tags) passes for a vegetarian",
       (!POST_LINK.test("https://www.restaurantguru.com/Tasca-Lisbon") || !POST_LINK.test("https://www.openrice.com/en/hongkong/r-x") || POST_LINK.test("https://tascapete.pt") || POST_LINK.test("https://botanist.eatbu.com")) && "a review or directory page is taken as a Notion place's website",
