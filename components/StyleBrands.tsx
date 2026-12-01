@@ -360,7 +360,19 @@ export default function StyleBrands() {
               </button>
             ))}
           </div>
-          {all === null && <WaitFun kind="brands" compact game />}
+          {/* Still finding them: said plainly, with cards that pulse where the
+              brands will be, so nobody thinks there are none (founder, 1 Dec 2026). */}
+          {all === null && (
+            <>
+              <p className={s.small} style={{ fontWeight: 600 }}>
+                Finding brands in {country} for your styles. This takes about 15 seconds.
+              </p>
+              <WaitFun kind="brands" compact game />
+              {[0, 1, 2].map((i) => (
+                <div key={i} className={s.ghostBrand} aria-hidden="true" />
+              ))}
+            </>
+          )}
           <span className={s.small}>
             {all === null ? "" : tab === FOR_YOU ? `All your styles mixed: brands that fit more of them come first. ${shown.length} in ${country}.` : `Only ${lens?.short.toLowerCase()} brands, in ${country}, within your budget. ${shown.length} found.`}
           </span>

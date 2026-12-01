@@ -1398,3 +1398,19 @@
 .searchBox:focus-within {
   border-color: var(--ink);
 }
+
+/* Brands still loading: where the brand cards will be (founder, 1 Dec 2026). */
+.ghostBrand {
+  height: 84px;
+  border-radius: 18px;
+  background: rgba(var(--inkRGB), 0.08);
+  animation: ghostPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes ghostPulse {
+  50% { opacity: 0.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ghostBrand { animation: none; }
+}

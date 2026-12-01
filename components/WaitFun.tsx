@@ -38,7 +38,7 @@ const WAIT: Record<WaitKind, { seconds: number; lines: string[] }> = {
     lines: ["Reading what people say about it…", "Finding what not to miss…"],
   },
   brands: {
-    seconds: 10,
+    seconds: 15,
     lines: ["Finding brands for you…", "Checking they sell where you are…", "Keeping to your budget…"],
   },
   // Three complete looks take about 20–30 s (founder, 23 Nov 2026: a 5 s
