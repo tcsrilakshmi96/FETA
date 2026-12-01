@@ -20,7 +20,6 @@ import Mascot from "@/components/Mascot";
 import PickPhoto from "@/components/PickPhoto";
 import SaveTaste from "@/components/SaveTaste";
 import TabBar from "@/components/TabBar";
-import TesterForm from "@/components/TesterForm";
 import WearCard from "@/components/WearCard";
 import type { PillPart } from "@/components/TopPill";
 import { distanceKm, formatDistance } from "@/lib/cities";
@@ -372,7 +371,7 @@ export default function Home() {
       </main>
       <CheckIn />
       <RepliesPill />
-      <TesterForm />
+      {/* The testers' form card is off for now: she sends the form herself (1 Dec 2026). */}
       <SaveTaste ready={noPlaces || (!!leadSlot && !leadSlot.loading)} places={!noPlaces} onRestored={() => window.location.reload()} />
       <TabBar active="home" />
       <CheesePull scroller={scroller} onRefresh={freshSet} enabled={!nothingYet} />

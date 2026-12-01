@@ -11,6 +11,7 @@ import styles from "./Feedback.module.css";
 // or on their third day, at most once a week and never over another
 // pop-up or during setup; "Send feedback" in You opens it any time.
 export const OPEN_FEEDBACK = "feta:feedback";
+const ASK_ON_ITS_OWN = false;
 export function openFeedback() {
   window.dispatchEvent(new Event(OPEN_FEEDBACK));
 }
@@ -56,8 +57,11 @@ export default function Feedback() {
     window.addEventListener(OPEN_FEEDBACK, show);
     return () => window.removeEventListener(OPEN_FEEDBACK, show);
   }, []);
-  // When to ask.
+  // When to ask: not on its own for now (founder, 1 Dec 2026: "for feedback
+  // you can skip the pop up for now, i am sending feedback forms to people");
+  // "Send feedback" in You still opens it.
   useEffect(() => {
+    if (!ASK_ON_ITS_OWN) return;
     const ask = (wait: number) =>
       window.setTimeout(() => {
         try {
