@@ -24,7 +24,7 @@ import { applyHardFilters, hostVenue, somewhereToGo, trustedRating, rulesBroken,
 import { planEvenings } from "@/lib/plan";
 import { planIsOver, planNight, roomForOne, type NightPlace } from "@/lib/night-plan";
 import { CATALOGUE, fakeDetails } from "@/lib/server/fake-places";
-import { inSentence, plainRead, readTaste } from "@/lib/server/taste-reader";
+import { AT_A_BAR, inSentence, plainRead, readTaste } from "@/lib/server/taste-reader";
 import { tasteFingerprint } from "@/lib/server/taste";
 import { cuisinesFor, swipeCards } from "@/lib/swipes";
 import { readdirSync, readFileSync } from "node:fs";
@@ -1082,6 +1082,8 @@ async function main() {
       (pinOf("12.9719, 77.6412", { lat: 12.97, lng: 77.59 }).lat !== 12.9719 || pinOf("48.85, 2.35", { lat: 12.97, lng: 77.59 }).lat !== undefined || pinOf("", { lat: 0, lng: 0 }).lat !== undefined) && "a Notion pick's map pin is read wrong (or one far from its city is kept)",
       // Her Notion places are shown from their own facts (founder, 30 Nov 2026)
       ((t) => t("Mon-Fri 08:00-22:30; Sat-Sun 07:00-23:30")?.length !== 7 || t("Mon & Wed-Sat 13:00-22:00; closed Tue")?.length !== 5 || t("Fri-Sat 18:00-02:00")?.[0].close.day !== 6 || t("Daily 11:00 AM – 11:00 PM")?.[0].close.hour !== 23 || t("Apr-Sep: Mon-Sun 12:30-23:30") !== null || t("Mon-Sat 11:00-20:00, Sun 12:00-18:00")?.length !== 7 || t("Tue/Wed/Fri 10:00-18:00, Sat 11:00-20:00")?.length !== 4 || t("Mon-Fri 8:00 AM-5:00 PM; Sat-Sun and public holidays 8:00 AM-6:00 PM")?.length !== 7 || t("Open 24 hours (per own site)")?.length !== 7 || t("Sundays 9:00 AM-4:00 PM")?.[0].open.day !== 0)(parseTimings) && "a Notion place's timings are read wrong",
+      (AT_A_BAR.test("cocktail bars") || AT_A_BAR.test("specialty cafes") || !AT_A_BAR.test("karaoke bars") || !AT_A_BAR.test("board game cafes")) && "a bar or café read from places they love lets bars and cafés into Things to do",
+      somewhereToGo(listPlace({ place_id: "x1234567890", name: "Off Beat Cafe", kind: "DO", tags: ["cafe", "art_culture", "quiet"], lat: 12.97, lng: 77.59 }, searchCities("Bengaluru", 1)[0]), "experiences") && "a Notion café filed as Do shows in Things to do",
       (!POST_LINK.test("https://www.restaurantguru.com/Tasca-Lisbon") || !POST_LINK.test("https://www.openrice.com/en/hongkong/r-x") || POST_LINK.test("https://tascapete.pt") || POST_LINK.test("https://botanist.eatbu.com")) && "a review or directory page is taken as a Notion place's website",
       ((blr) => {
         const base = { place_id: "ChIJlistplace0001", name: "Test Mess", kind: "EAT" as const, tags: ["south_indian"], lat: 12.97, lng: 77.6 };

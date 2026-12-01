@@ -19,7 +19,11 @@ import type { Category, Taste } from "@/lib/server/picks";
 
 export type Read = { label: string; query: string; from: "said" | "loved" };
 
-const AT_A_BAR = /\b(bar|pub|cafe|café|lounge|karaoke|rooftop|board games?|speakeasy|comedy|jazz|trivia|quiz)\b/i;
+// Something to do that happens in a bar or café. Only the activity counts,
+// never the kind of place: "cocktail bars" or "cafés" read from places they
+// love belong to Food & drinks (founder, 1 Dec 2026: a bar and a café in
+// Things to do, "Because you love cocktail bars").
+export const AT_A_BAR = /\b(karaoke|board games?|comedy|stand[- ]?up|jazz|live music|open mic|trivia|quiz|gigs?)\b/i;
 
 const memo = new Map<string, { at: number; reads: Read[] }>();
 const HOUR = 3600 * 1000;

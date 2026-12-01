@@ -128,7 +128,10 @@ const PRICES: Record<string, string> = { Free: "PRICE_LEVEL_FREE", $: "PRICE_LEV
 // usual rules (no bars in Things to do, mainly a place to eat) read it the same.
 function typesOf(f: ListFacts): string[] {
   const t = new Set(f.tags);
-  if (f.kind === "DO") return ["tourist_attraction", "point_of_interest"];
+  // A "Do" place that is really a café or bar by its tags is read as one, so
+  // Things to do shows it only for something they're into that happens there
+  // (founder, 1 Dec 2026: a café in Things to do).
+  if (f.kind === "DO") return [...t].some((x) => /^(bar|pub|cocktail bar|brewery|lounge|cafe|café|coffee|restaurant)$/.test(x)) || t.has("taste_coffee") ? [[...t].some((x) => /^(bar|pub|cocktail bar|brewery|lounge)$/.test(x)) ? "bar" : "cafe", "food"] : ["tourist_attraction", "point_of_interest"];
   if (f.kind === "DRINK") return t.has("taste_coffee") ? ["coffee_shop", "cafe", "food"] : t.has("taste_tea") ? ["tea_house", "cafe", "food"] : ["bar", "food"];
   if (t.has("bakery")) return ["bakery", "food"];
   if (t.has("taste_coffee")) return ["cafe", "restaurant", "food"];
