@@ -1,6 +1,6 @@
 import "server-only";
 import type { City } from "@/lib/cities";
-import { LimitReached, paidFetch } from "@/lib/server/costs";
+import { later, LimitReached, paidFetch } from "@/lib/server/costs";
 import { FAKE, fakeDetails, fakeNearby, fakeSearch } from "@/lib/server/fake-places";
 
 // Google Places API (New), called only from Feta's server so the key stays
@@ -289,7 +289,10 @@ export function bestPhoto(place: Place) {
 // and nothing waits longer. About ₹1.7 each.
 export async function withGoogleHours(place: Place, needsDiet: boolean): Promise<Place> {
   if (!place.feta?.hoursUnknown) return place;
-  const live = await Promise.race([placeDetails(place.id, needsDiet).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 2000))]);
+  // A lookup still running after the 2 s is counted when it finishes.
+  const asked = placeDetails(place.id, needsDiet).catch(() => null);
+  later(asked);
+  const live = await Promise.race([asked, new Promise<null>((r) => setTimeout(() => r(null), 2000))]);
   if (!live?.regularOpeningHours && !live?.currentOpeningHours && !live?.businessStatus) return place;
   return {
     ...place,
