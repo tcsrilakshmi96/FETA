@@ -7,10 +7,11 @@ import styles from "./FetaStar.module.css";
 
 // "★ Feta Picks near you" on Home (founder, 16 Nov 2026): a star next to
 // the round You button. When the city has Feta Picks, the pill at the top
-// says so and the star flies out of it into its button: once a visit until
-// it's first opened, then only when the city has more of her places than
-// when they last opened it (tester, 30 Nov 2026: "the pop over comes again
-// and again although there's nothing new"; before, every time Home showed).
+// says so and the star flies out of it into its button: the first time in a
+// city, then only when the city has more of her places than when it last
+// flew (founder, 1 Dec 2026: "only when a new feta pick is added"; tester,
+// 30 Nov 2026: "the pop over comes again and again although there's nothing
+// new"; before, every visit until first opened).
 // The star pulses until it's first opened. Nothing is checked on Google
 // until it's tapped.
 const SEEN_KEY = "feta.starSeen"; // opened at least once
@@ -68,8 +69,11 @@ export default function FetaStar({ cityId, cityName, onOpen }: { cityId: string;
     const later = (ms: number, f: () => void) => timers.push(window.setTimeout(() => live && f(), ms));
     fetaPicksCount(cityId).then((count) => {
       if (!count || !live || readSession(shownKey(cityId))) return;
-      const opened = read(SEEN_KEY) === "1";
-      if (opened && count <= Number(read(countKey(cityId)) ?? 0)) return;
+      // Only the first time in a city, then only when she has added a place
+      // there since (founder, 1 Dec 2026: "only when a new feta pick is added").
+      const before = read(countKey(cityId));
+      if (before !== null && count <= Number(before)) return;
+      write(countKey(cityId), String(count));
       writeSession(shownKey(cityId));
       later(900, () => {
         setAway(true);
