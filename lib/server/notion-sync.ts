@@ -181,8 +181,9 @@ export function pinOf(pin: string, city: { lat: number; lng: number }): { lat?: 
 // data (list-place.ts): timings as written, price, veg food (an estimate
 // gets the "not confirmed" chip; any "estimate" in Checked notes counts, the
 // safe side), its website (never a post, thread or Google link) and its own
-// picture (never Google's or a social site's).
-const POST_LINK = /reddit\.com|redd\.it|instagram\.com\/(p|reel|reels|tv|stories)\/|youtube\.com|youtu\.be|google\.|goo\.gl/i;
+// picture (never Google's or a social site's). A review or directory page
+// (Restaurant Guru, OpenRice…) isn't their website either (sample check, 1 Dec 2026).
+export const POST_LINK = /reddit\.com|redd\.it|instagram\.com\/(p|reel|reels|tv|stories)\/|youtube\.com|youtu\.be|google\.|goo\.gl|restaurantguru\.|openrice\.|dinefind\.|restaurantes\.com\.pt|happycow\.|tabelog\.|tripadvisor\.|yelp\.|zomato\.|swiggy\.|justdial\.|thefork\.|foursquare\.|timeout\.com|pide\.at/i;
 function listFacts(p: Props) {
   const website = p.Website?.url ?? "";
   const picture = p.Picture?.url ?? "";
