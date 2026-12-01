@@ -360,7 +360,7 @@ export default function StyleBrands() {
               </button>
             ))}
           </div>
-          {all === null && <WaitFun kind="brands" compact onLight />}
+          {all === null && <WaitFun kind="brands" compact onLight game />}
           <span className={s.small}>
             {all === null ? "" : tab === FOR_YOU ? `All your styles mixed: brands that fit more of them come first. ${shown.length} in ${country}.` : `Only ${lens?.short.toLowerCase()} brands, in ${country}, within your budget. ${shown.length} found.`}
           </span>

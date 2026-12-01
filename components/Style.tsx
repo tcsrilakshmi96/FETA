@@ -402,7 +402,7 @@ export default function Style() {
               {busy ? (
                 <>
                   <Mascot pose="think" size={80} prop="shades" />
-                  <WaitFun kind="look" compact onLight />
+                  <WaitFun kind="look" compact onLight game />
                 </>
               ) : (
                 <>
@@ -470,7 +470,7 @@ export default function Style() {
                 <h2>Seen all {total}.</h2>
                 <span style={{ fontSize: 15, opacity: 0.75 }}>What&apos;s off? Feta changes it for the next 3, and remembers it.</span>
                 {busy ? (
-                  <WaitFun kind="look" compact onLight />
+                  <WaitFun kind="look" compact onLight game />
                 ) : (
                   <>
                     <div className={k.chipsD}>
