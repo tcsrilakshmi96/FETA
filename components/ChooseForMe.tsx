@@ -72,12 +72,20 @@ export default function ChooseForMe({ mood, origin, when, lead, lists, onGo, onC
   });
   const [firstCard, setFirstCard] = useState<string | null>(null);
   const seen = useRef<string[]>([]);
+  // The cards already passed, for ‹ Back (founder, 29 Nov 2026: "undoing
+  // if they swiped wrong").
+  const passed = useRef<Pick[]>([]);
+  const [canBack, setCanBack] = useState(false);
   const tried = useRef<string[]>([]);
   const turn = useRef(0);
   const start = useRef<{ x: number; y: number } | null>(null);
 
   // The next answer, after the cheese has rolled a little.
   async function next() {
+    if (pick) {
+      passed.current.push(pick);
+      setCanBack(true);
+    }
     setPick(null);
     setNotice("");
     const rolled = new Promise((r) => setTimeout(r, ROLL_MS));
@@ -113,6 +121,16 @@ export default function ChooseForMe({ mood, origin, when, lead, lists, onGo, onC
     setTimeout(then, 260);
   }
   const another = () => away("left", next);
+  // The card they just passed comes back.
+  function back() {
+    const last = passed.current.pop();
+    if (!last) return;
+    setCanBack(passed.current.length > 0);
+    setNotice("");
+    setLeaving("");
+    setDrag({ x: 0, y: 0 });
+    setPick(last);
+  }
   const close = () => away("down", onClose);
   const go = (p: Pick) => away("down", () => onGo(p));
 
@@ -193,6 +211,11 @@ export default function ChooseForMe({ mood, origin, when, lead, lists, onGo, onC
               {pick.photo?.credit && ` · Photo: ${pick.photo.credit}`}
             </small>
             <div className={styles.acts}>
+              {canBack && (
+                <button type="button" className={styles.back} onClick={back} aria-label="Back to the last one">
+                  ‹
+                </button>
+              )}
               <button type="button" onClick={another}>
                 Not this one
               </button>

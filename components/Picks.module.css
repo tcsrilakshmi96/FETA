@@ -944,3 +944,6 @@
   letter-spacing: 0.04em;
   vertical-align: 1px;
 }
+
+/* "Oops, keep it" on Not for you: puts the place back (founder, 29 Nov 2026). */
+.oops { display: block; margin: 12px auto 0; background: none; border: none; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

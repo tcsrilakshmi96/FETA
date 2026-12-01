@@ -15,7 +15,7 @@ import TellFeta from "@/components/TellFeta";
 import type { PillPart } from "@/components/TopPill";
 import { useToast } from "@/components/Toast";
 import WaitFun from "@/components/WaitFun";
-import { removeTweakLines, savePickAction, saveTweakLines } from "@/lib/db";
+import { removeFromList, removeTweakLines, savePickAction, saveTweakLines } from "@/lib/db";
 import { loadAnswers, type Answers } from "@/lib/onboarding";
 import { loadWants } from "@/lib/profile";
 import { removeLine } from "@/lib/profile-client";
@@ -25,7 +25,7 @@ import { learnFromSkip, saveTaste } from "@/lib/taste-client";
 import { formatDistance } from "@/lib/cities";
 import { loadOrigin, type Origin } from "@/lib/origin";
 import type { Category, Pick, When } from "@/lib/picks-client";
-import { leaveLists, morePicks, openList, outOfDate, reloadList, savedOn, searchKey, shown, slotKey, tweakList, undoTweaks, usePicks } from "@/lib/picks-store";
+import { leaveLists, morePicks, openList, outOfDate, putBack, reloadList, savedOn, searchKey, shown, slotKey, tweakList, undoTweaks, unsaveOn, usePicks } from "@/lib/picks-store";
 import styles from "./Picks.module.css";
 import { isNew, markSeen } from "@/lib/seen";
 
@@ -83,7 +83,7 @@ const TWEAK_OPTIONS = [
 
 type Sheet =
   | { type: "details"; pick: Pick }
-  | { type: "reason"; pick: Pick }
+  | { type: "reason"; pick: Pick; at: number }
   | { type: "tweak" }
   | { type: "plan" }
   | { type: "go"; pick: Pick }
@@ -254,7 +254,14 @@ export default function Picks() {
     // Ticked here (the big one moves to the end, so the next pick takes the
     // big card) and gone from every other list.
     savedOn(key, pick.placeId);
-    toast("Saved to Want to try");
+    // Undo, for a tap by mistake (founder, 29 Nov 2026).
+    toast("Saved to Want to try", {
+      label: "Undo",
+      run: () => {
+        removeFromList(pick.placeId, "saved");
+        unsaveOn(key, pick.placeId);
+      },
+    });
   }
 
   // "Not for me": it leaves the list, and Feta asks why (optional).
@@ -262,8 +269,16 @@ export default function Picks() {
     savePickAction(pick.placeId, "skipped", { category, cityId: city!.id });
     // Off every list, the everyday one under a Cheaper or Fancier list
     // included, so Undo never brings it back (audit, 24 Nov 2026).
+    const at = picks.findIndex((p) => p.placeId === pick.placeId);
     leaveLists(pick.placeId);
-    setSheet({ type: "reason", pick });
+    setSheet({ type: "reason", pick, at });
+  }
+
+  // "Oops, keep it": the skip is forgotten and the place goes back where it was.
+  function unskip(pick: Pick, at: number) {
+    setSheet(null);
+    removeFromList(pick.placeId, "skipped");
+    putBack(key, pick, at);
   }
 
   // "Been there": off the list, into Been, and Feta leans towards places
@@ -626,6 +641,9 @@ export default function Picks() {
                     </button>
                   ))}
                 </div>
+                <button type="button" className={styles.oops} onClick={() => unskip(sheet.pick, sheet.at)}>
+                  Oops, keep it
+                </button>
               </>
             )}
             <button type="button" className={styles.sheetClose} onClick={() => setSheet(null)}>

@@ -273,12 +273,26 @@ export default function Lists() {
     toast("Moved to Been");
   }
 
+  // Removed with Undo (founder, 29 Nov 2026): it leaves the list at once,
+  // and is deleted only once the Undo has gone, so Undo brings it back
+  // exactly as it was, note and rating included.
   function remove() {
     if (!open) return;
-    removeFromList(open.placeId, action(open));
-    update(open.placeId, open.list, null);
+    const item = open;
+    let undone = false;
+    update(item.placeId, item.list, null);
     setOpen(null);
-    toast("Removed");
+    const timer = window.setTimeout(() => {
+      if (!undone) removeFromList(item.placeId, action(item));
+    }, 5500);
+    toast("Removed", {
+      label: "Undo",
+      run: () => {
+        undone = true;
+        window.clearTimeout(timer);
+        setItems((all) => (all && !all.some((i) => i.placeId === item.placeId && i.list === item.list) ? [item, ...all] : all));
+      },
+    });
   }
 
   const ticked = (items ?? []).filter((i) => i.list === "want" && i.weekendFor === saturday);

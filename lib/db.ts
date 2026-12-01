@@ -221,7 +221,7 @@ export function markBeen(placeId: string, note: string) {
   });
 }
 
-export async function removeFromList(placeId: string, action: "saved" | "been") {
+export async function removeFromList(placeId: string, action: "saved" | "been" | "skipped") {
   forgetLists();
   await run("remove", (userId) =>
     supabase().from("pick_actions").delete().eq("user_id", userId).eq("place_id", placeId).eq("action", action),

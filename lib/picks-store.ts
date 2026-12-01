@@ -302,6 +302,15 @@ export function savedOn(key: string, placeId: string) {
     return { ...s, picks, saved: [...s.saved, placeId] };
   });
 }
+// Undo a save (founder, 29 Nov 2026: "saving a place and undoing if they
+// swiped wrong"): no longer ticked on the list it was saved from.
+export function unsaveOn(key: string, placeId: string) {
+  changeShown(key, (s) => ({ ...s, saved: s.saved.filter((id) => id !== placeId) }));
+}
+// Undo a skip ("Oops, keep it"): the place goes back where it was.
+export function putBack(key: string, pick: Pick, at: number) {
+  changeShown(key, (s) => (s.picks.some((p) => p.placeId === pick.placeId) ? s : { ...s, picks: [...s.picks.slice(0, Math.max(0, at)), pick, ...s.picks.slice(Math.max(0, at))] }));
+}
 // Skipped, been there, or saved elsewhere (Let's go, Ask Feta): off every
 // list, the everyday one under a tweak included, so Undo never brings it back.
 export function leaveLists(placeId: string) {
