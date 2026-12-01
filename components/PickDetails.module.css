@@ -300,3 +300,6 @@
   font-weight: 600;
   color: var(--roseText);
 }
+
+/* Their website or where to book (founder, 29 Nov 2026). */
+.site { display: inline-block; margin: 6px 0 2px; font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }

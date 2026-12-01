@@ -39,6 +39,31 @@ export function curatedLabel(p: { lovedBy?: number; local?: boolean; foundOn?: {
   return lovedLabel(p.lovedBy) ?? (p.local ? "📍 Local favourite" : p.featured ? `📰 Featured in ${p.featured.guide}` : null);
 }
 
+// What the website link says: where people book it, or their own site.
+// A post or video (what recommended it) is never the link.
+export function siteLink(url: string | null | undefined): string | null {
+  if (!url || !/^https?:\/\//.test(url)) return null;
+  let host = "";
+  try {
+    host = new URL(url).hostname.replace(/^(www|m)\./, "");
+  } catch {
+    return null;
+  }
+  if (/google\.|goo\.gl|youtube\.com|youtu\.be|reddit\.com/.test(host) || /instagram\.com\/(p|reel|reels|tv)\//.test(url)) return null;
+  const book: [RegExp, string][] = [
+    [/district\.in$/, "Book on District"],
+    [/zomato\.com$/, "Book on Zomato"],
+    [/swiggy\.com$/, "Order on Swiggy"],
+    [/bookmyshow\.com$/, "Book on BookMyShow"],
+    [/opentable\./, "Book on OpenTable"],
+    [/resy\.com$/, "Book on Resy"],
+    [/thefork\./, "Book on TheFork"],
+    [/eazydiner\.com$/, "Book on EazyDiner"],
+    [/instagram\.com$/, "Their Instagram"],
+  ];
+  return book.find(([r]) => r.test(host))?.[1] ?? "Their website";
+}
+
 // No verdicts on cards or here (founder, 29 Nov 2026: "worth a detour, good
 // if you are nearby… mostly not accurate"); a real catch is a chip.
 export default function PickDetails({
@@ -102,6 +127,13 @@ export default function PickDetails({
         <h2 className={styles.name}>{pick.name}</h2>
 
         {pick.event ? <SearchChip html={pick.event.searchHtml} /> : <div className={styles.google}><GoogleLine pick={pick} /></div>}
+        {/* Their own site or where to book it (founder, 29 Nov 2026), from the
+            Website column; with none, Google Maps above is the link. */}
+        {!pick.event && siteLink(pick.website) && (
+          <a className={styles.site} href={pick.website!} target="_blank" rel="noopener noreferrer">
+            {siteLink(pick.website)} ↗
+          </a>
+        )}
         {pick.featured && (
           <>
             <a className={styles.loved} href={pick.featured.url} target="_blank" rel="noopener noreferrer">
