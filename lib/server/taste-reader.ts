@@ -23,6 +23,8 @@ export type Read = { label: string; query: string; from: "said" | "loved" };
 // never the kind of place: "cocktail bars" or "cafés" read from places they
 // love belong to Food & drinks (founder, 1 Dec 2026: a bar and a café in
 // Things to do, "Because you love cocktail bars").
+const PLACE_TO_EAT = /\b(caf[eé]s?|coffee( shops?)?|bars?|pubs?|restaurants?|bistros?|brunch|bakery|bakeries|eater(y|ies)|lounges?|brewer(y|ies)|food|dining|diners?)\b/i;
+export const forThingsToDo = (r: { label: string; query: string }) => !PLACE_TO_EAT.test(`${r.label} ${r.query}`) || AT_A_BAR.test(`${r.label} ${r.query}`);
 export const AT_A_BAR = /\b(karaoke|board games?|comedy|stand[- ]?up|jazz|live music|open mic|trivia|quiz|gigs?)\b/i;
 
 const memo = new Map<string, { at: number; reads: Read[] }>();
@@ -53,6 +55,11 @@ export async function readTaste(taste: Taste, city: City, category: Category): P
   // that). Traveller, 23 Nov 2026: "Upscale Asian Fine Dining" from two loved
   // places brought tasting menus to someone who said hole-in-the-wall.
   reads = reads.flatMap((r) => (r.from === "loved" ? plainRead(r) : [r]));
+  // A kind of place to eat or drink they said or love ("quiet cafes") is
+  // Food & drinks' to search, never Things to do's, where cafés and bars
+  // can't be shown, so it would only say "No quiet cafes near you"
+  // (founder's walkthrough, 1 Dec 2026). An activity held there stays.
+  if (!food) reads = reads.filter(forThingsToDo);
   return reads.filter((r) => r.from === "said" || !unlearned.has(learnedKey(category, r.label))).slice(0, 5).map((r, i) => ({
     // Named by what it is, not its place in the list, so a new loved place
     // doesn't make every read "never searched" and take all the searches
