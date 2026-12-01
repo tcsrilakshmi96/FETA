@@ -2,6 +2,7 @@
 
 import { firstSlotName } from "@/lib/slot-label";
 import { useEffect, useRef, useState } from "react";
+import { visitNumber } from "@/lib/visit";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import CheckIn from "@/components/CheckIn";
@@ -73,6 +74,12 @@ export default function Home() {
   const [origin, setOrigin] = useState<Origin | null>(null);
   const [whereOpen, setWhereOpen] = useState(false);
   const [when, setWhen] = useState<When>("tonight");
+  // This visit's turn through the top picks (read in the browser only).
+  const [turn, setTurn] = useState(0);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- only readable in the browser
+    setTurn(visitNumber());
+  }, []);
   // The lists are held by the picks store, shared with the picks list
   // (founder, 25 Nov 2026: one owner, no copies to disagree); it also looks
   // a list up again past its hour or when Today becomes Tonight.
@@ -167,7 +174,10 @@ export default function Home() {
   const where = (p: Pick) => [p.rating ? `★ ${p.rating.toFixed(1)}` : null, p.area, p.distanceKm > 0 && formatDistance(p.distanceKm, city.country)].filter(Boolean).join(" · ");
   // How far the thing to do is from the place to eat, so the two read as
   // one outing (tester, 26 Nov 2026).
-  const eatTop = wantsFood && wantsDo && food && !food.loading ? food.picks[0] : undefined;
+  // Each visit leads with the next of the top 3 (founder, 1 Dec 2026: the
+  // same place led Home every time).
+  const lead3 = (slot: Slot | undefined) => (slot && slot.picks.length ? slot.picks[turn % Math.min(3, slot.picks.length)] : undefined);
+  const eatTop = wantsFood && wantsDo && food && !food.loading ? lead3(food) : undefined;
   const apart = (p: Pick) =>
     eatTop && eatTop.lat !== undefined && eatTop.lng !== undefined && p.lat !== undefined && p.lng !== undefined
       ? `${formatDistance(distanceKm({ lat: eatTop.lat, lng: eatTop.lng }, { lat: p.lat, lng: p.lng }), city.country)} from ${eatTop.name}`
@@ -217,7 +227,7 @@ export default function Home() {
   // "one category shouldn't overpower the other"; option F). No mascots on
   // Home's tiles; the cheese stays in Choose for me and Ask Feta.
   function cover(c: Category, slot: Slot | undefined) {
-    const top = slot?.picks[0];
+    const top = lead3(slot);
     const label = c === "food_drinks" ? "EAT" : "DO";
     const tone = c === "food_drinks" ? styles.kEat : styles.kDo;
     const badge = top ? eventBadge(top, city.timeZone) : null;

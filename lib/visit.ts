@@ -49,3 +49,19 @@ export function awayLongEnough(): boolean {
 // A fresh page (opened, or reloaded by the browser itself) after 30 minutes
 // away starts a new visit before anything reads its marks.
 if (typeof window !== "undefined" && awayLongEnough()) endVisit();
+
+// Which visit this is on this phone, counted once a visit (founder, 1 Dec
+// 2026: "if one pick is shown … we should swap the order every visit"):
+// Home's tiles take turns through the top picks by it.
+const COUNT = "feta.visitCount";
+export function visitNumber(): number {
+  try {
+    const n = Number(localStorage.getItem(COUNT) ?? 0) || 0;
+    if (sessionStorage.getItem(`${VISIT}counted`)) return n;
+    sessionStorage.setItem(`${VISIT}counted`, "1");
+    localStorage.setItem(COUNT, String(n + 1));
+    return n + 1;
+  } catch {
+    return 0;
+  }
+}
