@@ -360,6 +360,12 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
       // What the last day's sets searched, newest first, so a choice not
       // searched yet (just added in You) goes first.
       searchedBefore: (recent ?? []).filter((s) => new Date(s.created_at).getTime() > Date.now() - 24 * 3600 * 1000).map((s) => (s.searched as string[] | null) ?? []),
+      // The places their lists of the last 3 days showed, so the same one
+      // doesn't lead every new list.
+      shownBefore: (recent ?? [])
+        .filter((s) => new Date(s.created_at).getTime() > Date.now() - 3 * 24 * 3600 * 1000)
+        .flatMap((s) => (s.picks as StoredPick[]).filter((p) => !p.spare).map((p) => p.placeId))
+        .reduce((m, id) => m.set(id, (m.get(id) ?? 0) + 1), new Map<string, number>()),
       extra,
       dayPlan: !!body.dayPlan,
       at,

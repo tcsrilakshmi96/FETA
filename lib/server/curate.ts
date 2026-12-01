@@ -56,6 +56,7 @@ export type CurateInput = {
   need: number; // places wanted (a wider search runs when fewer pass)
   rotation: number; // later sets search the next words
   searchedBefore?: string[][]; // what recent sets searched, newest first
+  shownBefore?: Map<string, number>; // how many of their recent lists showed each place
   extra?: Intent[]; // read from their own words (taste-reader.ts)
   dayPlan?: boolean; // a day out or a trip city: sights and meals, any hours (itinerary.ts checks them)
   searches?: number; // Google searches this set may run (default MAX_SEARCHES; Surprise me runs 1)
@@ -201,7 +202,7 @@ export async function curate(input: CurateInput): Promise<CurateResult> {
   // of 11; "Feta's own order"); Gemini still orders a trip's day plan.
   const fromDataOnly = pool.length > 0 && !input.dayPlan;
   let ranked = fromDataOnly
-    ? listOrder(pool, looked)
+    ? listOrder(pool, looked, input.shownBefore)
     : pool.length
       ? await chooseWithGemini({ candidates: pool, taste, city, category, when, tweaks: input.tweaks, note: input.note, intents: looked, dayPlan: input.dayPlan }).catch((error) => {
           console.error(error);
@@ -230,8 +231,12 @@ export async function curate(input: CurateInput): Promise<CurateResult> {
 // Places in Feta's own order, without Gemini: the most of what they chose
 // first (what they asked for right now counts double), then her lists
 // before Google's, then the nearest.
-export function listOrder(pool: Candidate[], looked: Intent[]): Ranked[] {
-  const weight = (c: Candidate) => (c.intents ?? []).reduce((n, id) => n + (looked.some((i) => i.id === id && NOW.includes(i.source)) ? 2 : 1), 0);
+// A place shown in their recent lists counts one choice less for each time
+// (up to 3), so others take their turn at the top instead of the same place
+// leading every new list (founder, 1 Dec 2026: "my first pick is always
+// Kind Roastery"); what they asked for right now still leads.
+export function listOrder(pool: Candidate[], looked: Intent[], shownBefore: Map<string, number> = new Map()): Ranked[] {
+  const weight = (c: Candidate) => (c.intents ?? []).reduce((n, id) => n + (looked.some((i) => i.id === id && NOW.includes(i.source)) ? 2 : 1), 0) - Math.min(3, shownBefore.get(c.place?.id) ?? 0);
   const listed = (c: Candidate) => (c.place.feta || c.fetaNote !== undefined || c.local || c.foundOn || c.featured || (c.lovedBy ?? 0) > 0 ? 1 : 0);
   return pool
     .map((c, index) => ({ c, index }))

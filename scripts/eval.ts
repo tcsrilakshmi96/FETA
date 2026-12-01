@@ -1097,6 +1097,7 @@ async function main() {
       })(searchCities("Bengaluru", 1)[0]) && "a Notion place isn't judged by its own facts (no hours shows as unknown, an estimated veg answer is not confirmed, a closed place is left out)",
       // A set of only her list places is ordered without Gemini: most of what they chose, then nearest (30 Nov 2026)
       ((o) => o[0].index !== 2 || o[1].index !== 1 || o[2].index !== 0)(listOrder([{ km: 1, intents: [] }, { km: 3, intents: ["a"] }, { km: 9, intents: ["a", "b"] }] as unknown as Candidate[], [])) && "list places without Gemini aren't ordered by fit, then distance",
+      ((o) => o[0].index !== 1)(listOrder([{ km: 1, intents: ["a", "b"], place: { id: "kind" } }, { km: 3, intents: ["a"], place: { id: "other" } }] as unknown as Candidate[], [], new Map([["kind", 2]]))) && "the same place leads every new list (one shown in recent lists doesn't move down)",
       // Live music in Things to do is events only: a venue with nothing on says nothing (founder, 30 Nov 2026); comedy clubs have shows most nights
       (!INTEREST_SEARCH.live_music.eventsOnly || INTEREST_SEARCH.comedy.eventsOnly) && "live music venues are searched in Things to do (or comedy clubs aren't)",
       // A place that only hosts things isn't a thing to do on its own (tester, 30 Nov 2026)
