@@ -435,15 +435,10 @@ export default function Picks() {
           {/* The best fit, big. */}
           <div className={styles.hero} key={hero.placeId}>
             <button type="button" className={styles.photo} onClick={() => setSheet({ type: "details", pick: hero })} aria-label={`${hero.name}: details`}>
-              <PickPhoto photo={hero.photo} className="kenburns" />
+              <PickPhoto photo={hero.photo} className="kenburns" creditClass={styles.credit} />
               <span className={styles.scrim} />
               <span className={styles.kind}>{kindLabel(hero.kind)}</span>
               {hero.fetaNote !== undefined && <span className={styles.fetaBadge}>★ FETA PICK</span>}
-              {hero.photo && (
-                <span className={styles.credit}>
-                  Photo: {hero.photo.credit} · <span translate="no">Google Maps</span>
-                </span>
-              )}
               <span className={styles.info}>
                 <span className={styles.name}>{hero.name}</span>
                 <span className={styles.meta}>

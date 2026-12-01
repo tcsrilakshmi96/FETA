@@ -10,7 +10,11 @@ import { fetchPhoto, type Pick } from "@/lib/picks-client";
 // set, Home's tile showed the new place's name over the old place's photo,
 // and the new one was never asked for), and a picture that won't load falls
 // back to Google's once, never over and over (audit, 30 Nov 2026).
-export default function PickPhoto({ photo, className }: { photo: Pick["photo"]; className?: string }) {
+// With creditClass it also writes the caption, for the photo really showing:
+// a place's own picture says "Photo: their website", Google's always says
+// Google Maps, also when it stands in for a picture that won't load (audit,
+// 30 Nov 2026).
+export default function PickPhoto({ photo, className, creditClass }: { photo: Pick["photo"]; className?: string; creditClass?: string }) {
   const key = `${photo?.uri ?? ""}|${photo?.ref ?? ""}`;
   const [got, setGot] = useState<{ key: string; uri: string | null; failed?: boolean }>({ key, uri: photo?.uri || null });
   const mine = got.key === key ? got : { key, uri: photo?.uri || null };
@@ -37,20 +41,39 @@ export default function PickPhoto({ photo, className }: { photo: Pick["photo"]; 
   }, [photo, uri, key, mine.failed]);
 
   if (!photo) return null;
+  const own = photo.credit === "Their website" && !!photo.uri && uri === photo.uri;
+  const credit = creditClass ? (
+    <span className={creditClass}>
+      {own ? (
+        "Photo: their website"
+      ) : (
+        <>
+          Photo: {photo.credit && photo.credit !== "Their website" ? `${photo.credit} · ` : ""}
+          <span translate="no">Google Maps</span>
+        </>
+      )}
+    </span>
+  ) : null;
+  // Google's photo address is short-lived, so it is shown as is. A list
+  // place's own picture that won't load falls back to Google's photo.
   return uri ? (
-    // Google's photo address is short-lived, so it is shown as is. A list
-    // place's own picture that won't load falls back to Google's photo.
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      key={uri}
-      src={uri}
-      alt=""
-      referrerPolicy="no-referrer"
-      draggable={false}
-      className={className}
-      onError={() => !mine.failed && photo.ref && setGot({ key, uri: null, failed: true })}
-    />
+    <>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        key={uri}
+        src={uri}
+        alt=""
+        referrerPolicy="no-referrer"
+        draggable={false}
+        className={className}
+        onError={() => !mine.failed && photo.ref && setGot({ key, uri: null, failed: true })}
+      />
+      {credit}
+    </>
   ) : (
-    <span ref={ref} aria-hidden="true" style={{ position: "absolute", inset: 0 }} />
+    <>
+      <span ref={ref} aria-hidden="true" style={{ position: "absolute", inset: 0 }} />
+      {credit}
+    </>
   );
 }

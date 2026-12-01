@@ -190,6 +190,7 @@
 
 .credit {
   position: absolute;
+  z-index: 2;
   right: 14px;
   top: 16px;
   max-width: 55%;
