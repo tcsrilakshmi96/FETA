@@ -6,6 +6,7 @@ import { planDays } from "@/lib/server/plan-days";
 import { bestPhoto, findDestination, placeLocation, searchPlaces, type Place } from "@/lib/server/places";
 import { photoRef } from "@/lib/server/photo-ref";
 import { brandOf, type Pick } from "@/lib/server/picks";
+import { FAKE } from "@/lib/server/fake-places";
 import { askGemini } from "@/lib/server/taste-reader";
 import { stayKind } from "@/lib/stay-budget";
 
@@ -110,6 +111,12 @@ export async function estimateTransport(trip: Trip, home: City | null): Promise<
   const away = home && !trip.cities.some((c) => c.cityId === home.id);
   const stops = trip.cities.map((c) => `${c.name} (${c.nights} nights)`);
   const route = (away ? [`${home.name} (home)`, ...stops, `${home.name} (home)`] : stops).join(" → ");
+  // Test mode spends nothing: made-up legs.
+  if (FAKE) {
+    const names = away ? [home.name, ...trip.cities.map((c) => c.name), home.name] : trip.cities.map((c) => c.name);
+    const legs = names.slice(1).map((to, i) => ({ from: names[i], to, mode: (away && (i === 0 || i === names.length - 2) ? "flight" : "car") as TripLeg["mode"], minutes: 75, cost: 4000 }));
+    return { legs, trains: 0, flights: legs.filter((l) => l.mode === "flight").length, tip: "", currency };
+  }
   // On Gemini: Venice credits are for Ask Feta only (founder, 23 Nov 2026).
   const reply = await askGemini<{ legs?: TripLeg[]; tip?: string }>(`You plan how travellers get between cities. Reply with only a JSON object:
 {"legs": [{"from": city, "to": city, "mode": "train", "flight", "bus", "ferry" or "car", "minutes": door-to-door travel time as a number, "cost": typical one-way cost per person in ${currency} as a number (economy or standard class, booked a few weeks ahead), "note": under 8 words, e.g. "Shinkansen, covered by a rail pass"}],
@@ -170,6 +177,7 @@ function toStay(p: Place, city: City): Stay {
 // per city), in the area they chose when they chose one ("budget hotel or
 // guesthouse in Anjuna, Goa"): the search itself finds the area, no lookup.
 export async function findStays(c: TripCity, budget: { min: number; max: number; currency: string }, who: string | null): Promise<Stay[]> {
+  if (FAKE) return ["Casa Test", "The Test Hostel", "Test Beach Resort"].map((name, i) => ({ placeId: `fake_stay_${i}`, name, area: c.base ?? c.name, rating: 4.5 - i / 10, ratingCount: 200, mapsUri: "https://www.google.com/maps", website: null, photo: null }));
   const at = await cityPoint(c);
   if (!at || isMainlandChina(at.city)) return [];
   const kind = stayKind(budget.max, budget.currency);

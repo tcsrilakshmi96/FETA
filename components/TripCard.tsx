@@ -438,7 +438,7 @@ function ChosenHotel({ city, placeId }: { city: string; placeId: string }) {
 
 // A day planned earlier: collapsed, and opened on tap (each stop's name is
 // read live from Google Maps, so nothing is fetched until they look).
-function SavedDayRow({ city, day }: { city: string; day: SavedDay }) {
+export function SavedDayRow({ city, day }: { city: string; day: SavedDay }) {
   const [open, setOpen] = useState(false);
   const [names, setNames] = useState<Record<string, { name: string; area: string; mapsUri: string }>>({});
 

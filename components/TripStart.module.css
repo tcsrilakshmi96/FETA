@@ -482,3 +482,20 @@
 .days button:disabled {
   opacity: 0.3;
 }
+
+/* A stay's own photo (Google's), the size of the mock-up's. */
+.stayPic {
+  position: relative;
+  display: block;
+  width: 76px;
+  height: 76px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: rgba(var(--inkRGB), 0.08);
+}
+
+.stayPic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

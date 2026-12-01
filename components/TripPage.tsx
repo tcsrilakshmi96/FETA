@@ -6,6 +6,7 @@ import LetsGo from "@/components/LetsGo";
 import PickDetails from "@/components/PickDetails";
 import TripCard from "@/components/TripCard";
 import TripRoute from "@/components/TripRoute";
+import TripSteps from "@/components/TripSteps";
 import { loadCity, type City } from "@/lib/cities";
 import { deleteTrip } from "@/lib/trip-client";
 import type { Pick } from "@/lib/picks-client";
@@ -37,6 +38,14 @@ export default function TripPage() {
   }, []);
 
   if (step === "route") return <TripRoute id={id} />;
+  if (step === "stays" || step === "travel" || step === "days")
+    return (
+      <>
+        <TripSteps id={id} step={step} onStop={setDetail} />
+        {detail && <PickDetails pick={detail} onClose={() => setDetail(null)} onSave={() => setDetail(null)} onGo={() => (setGoing(detail), setDetail(null))} />}
+        {going && <LetsGo pick={going} cityId={home?.id ?? ""} onClose={() => setGoing(null)} />}
+      </>
+    );
   return (
     <main className={styles.screen}>
       <div className={styles.top}>

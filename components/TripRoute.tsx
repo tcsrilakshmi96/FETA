@@ -41,7 +41,7 @@ export default function TripRoute({ id }: { id: string }) {
   async function save() {
     setSaving(true);
     await tripAction({ id, action: "save", cities });
-    router.push(`/trip/${id}`);
+    router.push(`/trip/${id}?step=stays`);
   }
 
   if (!trip)
