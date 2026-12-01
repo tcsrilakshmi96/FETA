@@ -115,8 +115,18 @@ export function figureFor(wears: Wears, seed = ""): "man" | "woman" {
 // and nothing that isn't in the look. Made in the look card's shape (4:5),
 // only when that look comes on screen, about ₹4.
 export const PICTURE_RATIO = "4:5";
-export async function lookPicture(look: Look, wears: Wears): Promise<string> {
+// edit: one piece was swapped ("Show me another"), so the picture before it
+// is changed in that piece only, everything else kept as it was (founder,
+// 1 Dec 2026: "i wanted a change in one skirt it has changed the entire outfit").
+export async function lookPicture(look: Look, wears: Wears, edit?: { image: string; slot: string; was: string; now: string }): Promise<string> {
   if (FAKE) throw new Error("No pictures in test mode");
+  if (edit) {
+    const ask = `This is an outfit board. Replace only the ${edit.slot} ("${edit.was}") with: ${edit.now}. Keep every other item exactly as it is (same pieces, colours, positions and sizes), and the same layout, background and light. No text, no logos, no people.`;
+    const data = await gemini("gemini_image", "gemini-3.1-flash-image", [{ text: ask }, inline(edit.image)], { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: PICTURE_RATIO } }, 60000);
+    const part = data.candidates?.[0]?.content?.parts?.find((p: { inline_data?: unknown; inlineData?: unknown }) => p.inline_data || p.inlineData);
+    const img = part?.inline_data ?? part?.inlineData;
+    if (img?.data) return `data:${img.mime_type ?? img.mimeType ?? "image/png"};base64,${img.data}`;
+  }
   const pieces = orderedPieces(look.pieces).map((p) => `${p.slot}: ${p.name}`).join("; ");
   const prompt = `A fashion outfit board for a ${figureFor(wears, look.id) === "man" ? "menswear" : "womenswear"} style app, realistic product photography. The clothes are worn by an invisible ghost mannequin: no person and no mannequin visible at all (no head, neck form, face, hands or skin), full length from collar to shoes, on the left of the picture. The accessories (bag, jewellery, watch, belt, eyewear, hat) are laid out neatly in a column on the right, each item separate and whole.
 Exactly these pieces and nothing else: ${pieces}. Do not add any item that isn't listed (no extra watch, jewellery, bag, belt or cufflinks).

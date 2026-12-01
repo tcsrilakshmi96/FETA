@@ -402,8 +402,12 @@ export async function newSet(f: LookFor, day: string, cityId: string, setNo: num
 export async function swapInSet(set: LookSet, f: LookFor, cityId: string, lookIndex: number, pieceIndex: number, tried: string[]): Promise<{ set?: LookSet; notice?: string }> {
   const res = await post<{ look?: Look; notice?: string }>("/api/style/looks", { for: f, cityId, localTime: cityNow().localTime, swap: { look: set.looks[lookIndex], index: pieceIndex, tried } });
   if (!res?.look) return { notice: res?.notice ?? "Couldn't find another one just now." };
-  // A new id: the picture shows the new piece.
+  // A new id: the picture shows the new piece, made from the one before
+  // with only that piece changed.
   const look = { ...res.look, id: `${set.looks[lookIndex].id}s${tried.length}` };
+  const was = set.looks[lookIndex].pieces[pieceIndex];
+  const now = look.pieces[pieceIndex];
+  if (was && now) editedFrom.set(look.id, { from: set.looks[lookIndex].id, slot: was.slot, was: was.name, now: now.name });
   const looks = set.looks.map((l, i) => (i === lookIndex ? look : l));
   if (set.id) await supabase().from("style_sets").update({ looks }).eq("id", set.id);
   return { set: { ...set, looks } };
@@ -435,6 +439,8 @@ export function takePictureNotice() {
   pictureNotice = null;
   return n;
 }
+// Looks made by swapping one piece: which look, and what changed.
+const editedFrom = new Map<string, { from: string; slot: string; was: string; now: string }>();
 // The outfit board (no person), kept on this phone and on their account.
 const picKey = (look: Look) => `pic:${look.id}`;
 const spotsKey = (look: Look) => `spots:${look.id}`;
@@ -453,7 +459,9 @@ export function lookPicture(look: Look, wears: Wears): Promise<string | null> {
         return data.image as string;
       }
     }
-    const r = await post<{ image?: string; notice?: string }>("/api/style/picture", { look, wears });
+    const e = editedFrom.get(look.id);
+    const before = e ? await fromPhone(picKey({ ...look, id: e.from })) : null;
+    const r = await post<{ image?: string; notice?: string }>("/api/style/picture", { look, wears, ...(e && before ? { edit: { image: before, slot: e.slot, was: e.was, now: e.now } } : {}) });
     if (r?.image) await keepOnPhone(key, r.image);
     if (!r?.image) {
       picturesAsked.delete(key);
