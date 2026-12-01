@@ -223,7 +223,7 @@ export default function Home() {
     const badge = top ? eventBadge(top, city.timeZone) : null;
     return (
       <button type="button" className={`${styles.square} ${styles.cover}`} onClick={() => open(c)} aria-label={`${c === "food_drinks" ? "Food and drinks" : "Things to do"}: see all`}>
-        {!slot || slot.loading ? (
+        {!slot || slot.loading || slot.refreshing ? (
           <>
             <span className={styles.shimmer} />
             <span className={styles.coverText}>

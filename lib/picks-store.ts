@@ -16,6 +16,9 @@ import { fetchPicks, forgetFetaPicks, savingTaste, type Ask, type Category, type
 export type Slot = {
   loading: boolean;
   more?: boolean; // a new search for more is on its way
+  // A fresh set (pull down) is on its way: the screen shows Feta looking,
+  // not the old places as if new (founder, 1 Dec 2026).
+  refreshing?: boolean;
   picks: Pick[];
   spares: Pick[];
   saved: string[];
@@ -350,7 +353,7 @@ export async function morePicks(origin: Origin, when: When, category: Category, 
   const listKey = `${slotKey(origin, when, category)}|${ask?.note ?? ""}|${(ask?.tweaks ?? []).join(",")}`;
   markShown(listKey, slot.picks.map((p) => p.placeId));
   const seen = shownBefore.get(listKey)!;
-  changeShown(key, (s) => ({ ...s, more: true }));
+  changeShown(key, (s) => ({ ...s, more: true, refreshing: replace }));
   // Which list asked for more: by the search that made it, not the object,
   // since a save, a skip or late events copy it (re-audit, 25 Nov 2026). A
   // different list there by the reply (a tweak, Undo, a reload) is left
@@ -376,12 +379,12 @@ export async function morePicks(origin: Origin, when: When, category: Category, 
     if (moreRuns.get(key) !== run) return { fresh: [] };
     const t2 = state.tweaked[key];
     set({
-      ...(state.lists[key] ? { lists: { ...state.lists, [key]: { ...state.lists[key], more: false } } } : {}),
-      ...(t2 ? { tweaked: { ...state.tweaked, [key]: { ...t2, slot: { ...t2.slot, more: false } } } } : {}),
+      ...(state.lists[key] ? { lists: { ...state.lists, [key]: { ...state.lists[key], more: false, refreshing: false } } } : {}),
+      ...(t2 ? { tweaked: { ...state.tweaked, [key]: { ...t2, slot: { ...t2.slot, more: false, refreshing: false } } } } : {}),
     });
     return { fresh: [] };
   }
-  changeShown(key, (s) => (found.length === 0 ? { ...s, more: false } : { ...s, more: false, picks: replace ? found : [...s.picks, ...found], spares }));
+  changeShown(key, (s) => (found.length === 0 ? { ...s, more: false, refreshing: false } : { ...s, more: false, refreshing: false, picks: replace ? found : [...s.picks, ...found], spares }));
   return { fresh: found, notice };
 }
 

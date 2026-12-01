@@ -241,9 +241,9 @@ export default function Picks() {
   const city = origin?.city ?? null;
   if (!origin || !city) return null;
 
-  const picks = slot && !slot.loading ? slot.picks : [];
+  const picks = slot && !slot.loading && !slot.refreshing ? slot.picks : [];
   const [hero, ...rest] = picks;
-  const nothing = !!slot && !slot.loading && picks.length === 0;
+  const nothing = !!slot && !slot.loading && !slot.refreshing && picks.length === 0;
   // Google's Search chip, for events and places featured in a city guide (both found with Google Search).
   const eventHtml = picks.find((p) => p.event)?.event?.searchHtml;
   const eventChip = eventHtml ? { html: eventHtml, found: "events" as const } : picks.find((p) => p.featured)?.featured?.searchHtml ? { html: picks.find((p) => p.featured)!.featured!.searchHtml, found: "guides" as const } : null;
@@ -385,7 +385,7 @@ export default function Picks() {
       </div>
       <div ref={scroller} className={styles.scroll} style={{ paddingTop: headSpace }} onScroll={(e) => setCompact(e.currentTarget.scrollTop > 60)}>
 
-      {(!slot || slot.loading) && (
+      {(!slot || slot.loading || slot.refreshing) && (
         <div className={styles.panel}>
           <Mascot pose="walk" size={120} />
           <WaitFun kind="picks" game />
