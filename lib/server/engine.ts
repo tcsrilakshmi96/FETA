@@ -148,6 +148,10 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
   // The taste fingerprint means a changed taste (a new line, new answers)
   // searches that category again instead of showing the last picks; day
   // plans are kept apart from everyday picks.
+  // Bumped when a rule changes what may be shown, so lists kept under the
+  // old rule aren't reused (founder, 1 Dec 2026: no bars or cafés in Things
+  // to do for anyone, not after their kept list runs out).
+  const RULES = "r2";
   const keyFor = (category: Category) =>
     `${
       body.origin.source === "gps"
@@ -158,7 +162,7 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
             // (audit, 24 Nov 2026: day plans near the chosen hotel reused the
             // city centre's set).
             `city:${city.id}${body.dayPlan || Math.abs(body.origin.lat - city.lat) > 0.01 || Math.abs(body.origin.lng - city.lng) > 0.01 ? `@${body.origin.lat.toFixed(3)},${body.origin.lng.toFixed(3)}` : ""}`
-    }|t:${tasteFingerprint(taste, category)}${body.dayPlan ? "|plan" : ""}`;
+    }|t:${tasteFingerprint(taste, category)}|${RULES}${body.dayPlan ? "|plan" : ""}`;
   const originKey = keyFor(body.category);
   const origin = { lat: body.origin.lat, lng: body.origin.lng };
   const small = isSmallCity(city.id);
