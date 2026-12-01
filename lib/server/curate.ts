@@ -121,7 +121,7 @@ export async function curate(input: CurateInput): Promise<CurateResult> {
   // Live music in Things to do is events only (comedy clubs stay as places): no venue search
   // (catalog.ts), unless typed in Search, which searches as typed.
   const venueless = (i: Intent) => category === "experiences" && !input.search && !!i.def.eventsOnly;
-  const planned = planSearches(intents.filter((i) => !fromLists.includes(i) && !venueless(i)), { category, when, max: input.searches, searchedBefore: input.searchedBefore });
+  const planned = planSearches(intents.filter((i) => !fromLists.includes(i) && !venueless(i)), { category, when, max: input.searches, searchedBefore: input.searchedBefore, chose: intents.some((i) => i.explicit) });
   const plan = listsFill ? { ...planned, broad: false } : planned;
   // Everything looked for this set: what Google searched, and every choice
   // a list place is (by its Google type). Each place is matched against all

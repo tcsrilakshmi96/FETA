@@ -135,7 +135,9 @@ export function allIntents(taste: Taste, opts: { category: Category; city: City;
 // asked for right now is always searched; if they chose more than fit, the
 // rest take turns across sets: never searched first (a choice just added in
 // You), then the ones searched longest ago (founder, 19 Nov 2026).
-export function planSearches(intents: Intent[], opts: { category: Category; when: "tonight" | "weekend"; max?: number; searchedBefore?: string[][] }) {
+// chose: they have chosen something for this category, even if all of it is
+// served by her lists and so not searched here.
+export function planSearches(intents: Intent[], opts: { category: Category; when: "tonight" | "weekend"; max?: number; searchedBefore?: string[][]; chose?: boolean }) {
   const now = intents.filter((i) => NOW.includes(i.source));
   const chosen = intents.filter((i) => i.explicit && !now.includes(i));
   // A day plan searches one more, so their own interests fill the evening.
@@ -164,8 +166,11 @@ export function planSearches(intents: Intent[], opts: { category: Category; when
   const sides = intents.filter((i) => !i.explicit).slice(0, Math.max(0, left));
   // Nothing chosen for things to do yet: evening or weekend ideas, as well
   // as what's popular nearby (popular places at night are often closed).
+  // Never when they chose something her lists already serve (founder's
+  // city check, 1 Dec 2026: an escape room and a comedy show with no reason
+  // for someone into live music and art).
   const fallback: Intent[] =
-    !food && searched.length + sides.length === 0
+    !food && !opts.chose && searched.length + sides.length === 0
       ? DEFAULT_DOING[opts.when].slice(0, Math.max(0, left)).map((d) => ({ id: `default_${d.query}`, label: d.query, reason: "", query: d.query, def: d.def, explicit: false, source: "side", food: false }))
       : [];
   return { searched: [...searched, ...sides, ...fallback], broad };
