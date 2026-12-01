@@ -30,7 +30,7 @@ import { cuisinesFor, swipeCards } from "@/lib/swipes";
 import { readdirSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { anonDb, LimitReached, paidFetch, withCosts } from "@/lib/server/costs";
-import { STYLES, brandPrice, lookProblem, pieceLink, shopLink } from "@/lib/style";
+import { STYLES, brandPrice, lookProblem, pieceLink, shopLink, tooAlike } from "@/lib/style";
 import { guessSearch, piecesMatch } from "@/lib/search";
 import { readSpots } from "@/lib/server/style";
 import { listFit, listServes, TAG_IDS, vibeClash, vibeOf } from "@/lib/server/list-tags";
@@ -807,6 +807,11 @@ async function main() {
     brandPrice({ price_feel: "budget", sample_price: null, sample_currency: null, checked_date: null }, ["c1"], "INR").fit !== "explore" && "an unpriced brand claims a budget fit",
     brandPrice({ price_feel: null, sample_price: 40, sample_currency: "USD", checked_date: null }, ["c2"], "GBP").fit !== "above" && "a brand with no price level or local price is shown",
     !lookProblem({ id: "x", style: "indian-fusion", title: "Indo Indo Evening", why: "", pieces: [{ slot: "one-piece", name: "Indigo cotton kurta set" }, { slot: "shoes", name: "Tan leather kolhapuris" }] }, ["indian-fusion"]) && "a look titled \"Indo Indo Evening\" passes",
+    // Looks in a set never share a main piece, except one they own (tester, 30 Nov 2026: "repetition in the recs")
+    ((a, b) => !tooAlike(a, b) || tooAlike(a, b, ["Black straight trousers"]))(
+      { id: "a", style: "minimal", title: "Clean lines", why: "", pieces: [{ slot: "top", name: "White linen shirt" }, { slot: "bottom", name: "Black straight trousers" }, { slot: "shoes", name: "White sneakers" }] } as Parameters<typeof tooAlike>[0],
+      { id: "b", style: "streetwear", title: "Easy layers", why: "", pieces: [{ slot: "layer", name: "Olive bomber jacket" }, { slot: "top", name: "Grey graphic tee" }, { slot: "bottom", name: "Black straight trousers" }, { slot: "shoes", name: "Chunky trainers" }] } as Parameters<typeof tooAlike>[0],
+    ) && "two looks sharing the same trousers pass as different (or ones sharing their own trousers don't)",
   ].filter(Boolean);
   const nightFails: (string | false)[] = [
     !notANightOut({ displayName: { text: "Simplifry | Vegan Cloud Kitchen" }, primaryType: "vegan_restaurant" } as never) && "a cloud kitchen passes",

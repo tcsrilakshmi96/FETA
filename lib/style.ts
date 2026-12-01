@@ -167,12 +167,22 @@ export function lookProblem(l: Look, styles: string[]): string | null {
 }
 // Two looks too alike: the same pieces reworded is not a new look (review:
 // "Constraints held, but the silhouette barely changed").
-export function tooAlike(a: Look, b: Look): boolean {
-  const words = (l: Look) => new Set(l.pieces.filter((p) => p.slot !== "shoes").flatMap((p) => p.name.toLowerCase().split(/\s+/)).filter((w) => w.length > 3));
+// Stricter since 30 Nov 2026 (tester: "repetition in the recs"): two looks
+// in a set never share a main piece (the same top, bottom, dress or jacket),
+// and half their words in common is too alike.
+// `theirs`: pieces they own or are wearing, which may repeat across looks.
+export function tooAlike(a: Look, b: Look, theirs: string[] = []): boolean {
+  const MAIN = ["layer", "top", "one-piece", "bottom"];
+  const plain = (n: string) => n.toLowerCase().replace(/[^a-z ]/g, "").replace(/\s+/g, " ").trim();
+  const own = new Set(theirs.map(plain));
+  const mains = (l: Look) => new Set(l.pieces.filter((p) => MAIN.includes(p.slot) && !own.has(plain(p.name))).map((p) => plain(p.name)));
+  const am = mains(a);
+  if ([...mains(b)].some((n) => am.has(n))) return true;
+  const words = (l: Look) => new Set(l.pieces.filter((p) => p.slot !== "shoes" && !own.has(plain(p.name))).flatMap((p) => p.name.toLowerCase().split(/\s+/)).filter((w) => w.length > 3));
   const x = words(a);
   const y = words(b);
   const shared = [...x].filter((w) => y.has(w)).length;
-  return shared >= Math.max(3, Math.ceil(Math.min(x.size, y.size) * 0.7));
+  return shared >= Math.max(3, Math.ceil(Math.min(x.size, y.size) * 0.5));
 }
 // Pieces in the order they're worn, top layer first.
 export function orderedPieces(pieces: Piece[]): Piece[] {

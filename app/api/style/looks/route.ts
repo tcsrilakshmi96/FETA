@@ -1,7 +1,7 @@
 import { FAKE } from "@/lib/server/fake-places";
 import { cityById } from "@/lib/server/cities";
 import { askIs, limitNoticeHere, overBudget, withCosts } from "@/lib/server/costs";
-import { makeLooks, swapPiece, type LookAsk, styleGuide } from "@/lib/server/style";
+import { makeLooks, recentPieces, swapPiece, type LookAsk, styleGuide } from "@/lib/server/style";
 import { userDb, userIdFor } from "@/lib/server/taste";
 import { SLOTS, WHERES, styleById, type Look, type LookFor, type Slot, type Where } from "@/lib/style";
 
@@ -61,10 +61,14 @@ export async function POST(request: Request) {
   }
   const lookFor = forOf(body.for);
   if (!lookFor) return Response.json({ error: "Bad request" }, { status: 400 });
-  const [{ data: p }, { data: loved }, { data: worn }] = await Promise.all([
+  // Looks shown in the last week, so new ones vary their main pieces
+  // (tester, 30 Nov 2026: "repetition in the recs").
+  const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+  const [{ data: p }, { data: loved }, { data: worn }, { data: shown }] = await Promise.all([
     db.from("style_profiles").select("*").maybeSingle(),
     db.from("loved_brands").select("brands (name)"),
     db.from("style_sets").select("looks, chosen").not("chosen", "is", null).order("chosen_at", { ascending: false }).limit(8),
+    db.from("style_sets").select("looks").gte("day", weekAgo).order("created_at", { ascending: false }).limit(14),
   ]);
   const styles: string[] = (p?.styles ?? []).filter((s: string) => styleById(s)).slice(0, 6);
   if (!styles.length) return Response.json({ error: "No styles" }, { status: 400 });
@@ -82,6 +86,7 @@ export async function POST(request: Request) {
     worn: ((worn ?? []) as { looks: Look[]; chosen: number }[]).map((r) => r.looks?.[r.chosen]?.title).filter((x): x is string => !!x),
     off: (p?.off_notes ?? []).slice(-6),
     avoid: (Array.isArray(body.avoid) ? body.avoid : []).slice(0, 9).map((a) => t(a, 160)),
+    recent: recentPieces(((shown ?? []) as { looks: Look[] }[]).flatMap((r) => r.looks ?? [])),
     guide: await styleGuide(db, styles).catch(() => ""),
   };
   if (body.swap) {

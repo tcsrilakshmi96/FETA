@@ -152,6 +152,14 @@ export function readSpots(answer: unknown, count: number): ([number, number] | n
   return ok ? (spots as ([number, number] | null)[]) : null;
 }
 
+// The main pieces (layer, top, one-piece, bottom) of looks shown lately,
+// newest first, without repeats, so a new set can vary from them.
+export function recentPieces(looks: Look[], max = 24): string[] {
+  const seen = new Set<string>();
+  for (const l of looks) for (const p of l.pieces ?? []) if (["layer", "top", "one-piece", "bottom"].includes(p.slot) && p.name) seen.add(p.name.trim().slice(0, 60));
+  return [...seen].slice(0, max);
+}
+
 export type LookAsk = {
   styles: string[]; // theirs, strongest first
   wears: Wears;
@@ -165,6 +173,7 @@ export type LookAsk = {
   worn: string[]; // looks they chose before
   off: string[]; // what was off before ("Too dressy")
   avoid: string[]; // looks already shown for this outing
+  recent?: string[]; // main pieces shown in the last week, to vary from
   note?: string | null; // anything else they said (Ask Feta)
   guide?: string; // what each of their styles is (styleGuide)
 };
@@ -223,7 +232,7 @@ export async function makeLooks(ask: LookAsk): Promise<Look[]> {
   const base = `You are a sharp personal stylist in ${ask.city}, dressing one person. It is ${ask.localTime}: dress for the weather usual in ${ask.city} at this time of year. In a warm or tropical climate never suggest warm layers (velvet, wool, knits, sweaters, boots for warmth); use breathable fabrics.
 Their styles, strongest first: ${mine.map((s) => `${s.id} (${s.name})`).join(", ")}. They shop for ${ask.wears === "both" ? "womenswear and menswear" : ask.wears === "women" ? "womenswear" : "menswear"}.
 ${ask.guide ? `What each of their styles is (from Feta's style guide). Every look must be unmistakably its style: its silhouettes, fabrics and signature pieces, nothing borrowed from another style:\n${ask.guide}\n` : ""}${forText(ask.for)}
-${ask.for.own ? `They're wearing something of their own: ${ask.for.own}. Use it in every look, word for word.\n` : ""}${ask.wardrobe.length ? `Pieces they own: ${ask.wardrobe.slice(-20).join("; ")}. Build at least one look around one of these when it suits this outing, naming it exactly as written here.\n` : ""}${ask.usuals.length ? `Brands they shop from (the kind of clothes, never name them): ${ask.usuals.slice(0, 8).join(", ")}.\n` : ""}${ask.cues.length ? `What they wear in outfits they love: ${ask.cues.join("; ")}.\n` : ""}${ask.worn.length ? `Looks they chose before: ${ask.worn.slice(-6).join("; ")}.\n` : ""}${ask.off.length ? `What was off in earlier looks (fix it): ${ask.off.slice(-4).join("; ")}.\n` : ""}${ask.avoid.length ? `Already shown for this outing, give clearly different ones: ${ask.avoid.join("; ")}.\n` : ""}${ask.note ? `They also said: ${ask.note}\n` : ""}
+${ask.for.own ? `They're wearing something of their own: ${ask.for.own}. Use it in every look, word for word.\n` : ""}${ask.wardrobe.length ? `Pieces they own: ${ask.wardrobe.slice(-20).join("; ")}. Build at least one look around one of these when it suits this outing, naming it exactly as written here.\n` : ""}${ask.usuals.length ? `Brands they shop from (the kind of clothes, never name them): ${ask.usuals.slice(0, 8).join(", ")}.\n` : ""}${ask.cues.length ? `What they wear in outfits they love: ${ask.cues.join("; ")}.\n` : ""}${ask.worn.length ? `Looks they chose before (what they like; learn from them, don't repeat them): ${ask.worn.slice(-6).join("; ")}.\n` : ""}${ask.recent?.length ? `Main pieces shown to them this past week: ${ask.recent.join("; ")}. Don't reuse these; vary the pieces, colours and shapes (a piece from their wardrobe is fine).\n` : ""}${ask.off.length ? `What was off in earlier looks (fix it): ${ask.off.slice(-4).join("; ")}.\n` : ""}${ask.avoid.length ? `Already shown for this outing, give clearly different ones: ${ask.avoid.join("; ")}.\n` : ""}${ask.note ? `They also said: ${ask.note}\n` : ""}
 ${rule}
 Give ${n} complete outfit${n > 1 ? "s" : ""} a good stylist would really put together: what people dress like for this kind of place in ${ask.city}, true to the style, wearable and easy to find in shops there.
 - Each has shoes, and a top with a bottom (or a one-piece like a dress, jumpsuit or kurta set); add a layer or one extra (bag, belt, jewellery, scarf) only when it lifts the look. At most 5 pieces.
@@ -238,7 +247,7 @@ Reply with only JSON: {"looks": [{"style": the style id it is from (one of their
   const ask1 = await gemini("gemini_rank", "gemini-3.5-flash", [{ text: base }], { responseMimeType: "application/json", thinkingConfig: { thinkingLevel: "medium" } }, 28000);
   let looks = parseLooks(textOf(ask1), ask);
   const problems = (ls: Look[]) =>
-    ls.map((l, i) => lookProblem(l, ask.styles) ?? (ls.slice(0, i).some((m) => tooAlike(l, m)) ? "too like an earlier look" : null));
+    ls.map((l, i) => lookProblem(l, ask.styles) ?? (ls.slice(0, i).some((m) => tooAlike(l, m, [...ask.wardrobe, ...(ask.for.own ? [ask.for.own] : [])])) ? "too like an earlier look" : null));
   let bad = problems(looks);
   // Redone once, only with time left before the request's 60 s limit; with
   // little left, the good looks from the first answer are shown.
