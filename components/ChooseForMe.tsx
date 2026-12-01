@@ -6,7 +6,7 @@ import { GoogleLine } from "@/components/PickDetails";
 import PickPhoto from "@/components/PickPhoto";
 import { formatDistance } from "@/lib/cities";
 import type { Origin } from "@/lib/origin";
-import { fetchSurprise, type Category, type Pick, type When } from "@/lib/picks-client";
+import { fetchPhoto, fetchSurprise, type Category, type Pick, type When } from "@/lib/picks-client";
 import type { Slot } from "@/lib/picks-store";
 import styles from "./ChooseForMe.module.css";
 
@@ -102,8 +102,16 @@ export default function ChooseForMe({ mood, origin, when, lead, lists, onGo, onC
       found = lists.flatMap((l) => inOrder(l.slot, mood)).find((p) => !seen.current.includes(p.placeId)) ?? null;
       if (!found) setNotice("That's everything that fits for now. Try another mood.");
     }
-    await rolled;
+    // The photo is fetched while the cheese rolls (up to 3 s more), so the
+    // card comes with its picture, and the next card's is fetched ahead
+    // (founder, 1 Dec 2026: the first card was a black screen).
+    const photo = found?.photo?.ref && !found.photo.uri ? fetchPhoto(found.photo.ref) : null;
+    await Promise.all([rolled, photo && Promise.race([photo, new Promise((r) => setTimeout(r, 3000))])]);
     if (found) seen.current.push(found.placeId);
+    if (mood !== "surprise") {
+      const after = lists.flatMap((l) => inOrder(l.slot, mood)).find((p) => !seen.current.includes(p.placeId));
+      if (after?.photo?.ref && !after.photo.uri) void fetchPhoto(after.photo.ref);
+    }
     setLeaving("");
     setDrag({ x: 0, y: 0 });
     setPick(found);
