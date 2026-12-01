@@ -133,6 +133,10 @@ function typesOf(f: ListFacts): string[] {
   // (founder, 1 Dec 2026: a café in Things to do).
   if (f.kind === "DO") return [...t].some((x) => /^(bar|pub|cocktail bar|brewery|lounge|cafe|café|coffee|restaurant)$/.test(x)) || t.has("taste_coffee") ? [[...t].some((x) => /^(bar|pub|cocktail bar|brewery|lounge)$/.test(x)) ? "bar" : "cafe", "food"] : ["tourist_attraction", "point_of_interest"];
   if (f.kind === "DRINK") return t.has("taste_coffee") ? ["coffee_shop", "cafe", "food"] : t.has("taste_tea") ? ["tea_house", "cafe", "food"] : ["bar", "food"];
+  // Mainly meat or fish by its tags, read as Google would type it, so a
+  // vegetarian never gets it (audit, 30 Nov 2026).
+  if ([...t].some((x) => /^(seafood|fish|sushi)$/.test(x))) return ["seafood_restaurant", "restaurant", "food"];
+  if ([...t].some((x) => /^(steakhouse|steak|bbq|barbecue|smokehouse)$/.test(x))) return ["steak_house", "restaurant", "food"];
   if (t.has("bakery")) return ["bakery", "food"];
   if (t.has("taste_coffee")) return ["cafe", "restaurant", "food"];
   return ["restaurant", "food"];

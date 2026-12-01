@@ -165,8 +165,11 @@ export type Pick = StoredPick & {
 // still hold when Gemini's ranking is down.
 const MEAT_PLACE_TYPES = ["steak_house", "barbecue_restaurant", "chicken_restaurant", "chicken_wings_restaurant", "korean_barbecue_restaurant"];
 const FISH_PLACE_TYPES = ["seafood_restaurant", "fish_and_chips_restaurant"];
-const MEAT_NAMES = "biryani|biriyani|kebabs?|kababs?|chicken|mutton|meats?|steaks?|steakhouse|bbq|barbe?que|butcher|shawarma|grill house|beef|pork|lamb|churras\\w*|rodizio|asador|parrilla|frango|pollos?|leit[aã]o|bifanas?|yakiniku|yakitori|boucherie|rotisserie|lechon|non[- ]?veg";
-const FISH_NAMES = "seafood|fish|marisqu\\w*|mariscos?|bacalhau|peixes?|pescados?|polvo|sardinh\\w*|cevicher\\w*|poissonnerie|oysters?";
+// Since 30 Nov 2026 Gemini no longer ranks everyday picks, so these words
+// (and a Notion place's own tags, list-place.ts) are the whole check (audit,
+// 30 Nov 2026): wider, in the words places use for themselves.
+const MEAT_NAMES = "biryani|biriyani|kebabs?|kababs?|kebap|d[oö]ner|gyros?|souvlaki|k[oö]fte|chicken|mutton|meats?|steaks?|steakhouse|smokehouse|carvery|ribs|wings|bbq|barbe?que|butcher|shawarma|grill house|beef|pork|lamb|churras\\w*|rodizio|asador|parrilla|frango|pollos?|leit[aã]o|bifanas?|yakiniku|yakitori|tonkatsu|boucherie|rotisserie|lechon|birria|carnitas|barbacoa|haleem|nihari|military hotel|naati|non[- ]?veg";
+const FISH_NAMES = "seafood|fish|fishery|marisqu\\w*|mariscos?|bacalhau|peixes?|pescados?|polvo|sardinh\\w*|cevicher\\w*|poissonnerie|oysters?|crabs?|lobsters?|prawns?|shrimps?|clams?|sushi|sashimi|omakase";
 const NON_VEG_TYPES = [...MEAT_PLACE_TYPES, ...FISH_PLACE_TYPES];
 const NON_VEG_WORDS = new RegExp(`\\b(${MEAT_NAMES}|${FISH_NAMES})\\b`, "i");
 

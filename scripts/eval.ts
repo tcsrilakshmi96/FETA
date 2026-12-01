@@ -10,6 +10,7 @@
 
 import { asksQuestion, homePicks, plainReply, tripDays, withDinner } from "@/lib/ask-rules";
 import { kindOfPlace } from "@/lib/place-words";
+import type { Place } from "@/lib/server/places";
 import { buildItinerary } from "@/lib/server/itinerary";
 import { parseRange, stayKind, stayRange } from "@/lib/stay-budget";
 import { cleanRoute, tripStart } from "@/lib/server/trip";
@@ -1084,6 +1085,7 @@ async function main() {
       ((t) => t("Mon-Fri 08:00-22:30; Sat-Sun 07:00-23:30")?.length !== 7 || t("Mon & Wed-Sat 13:00-22:00; closed Tue")?.length !== 5 || t("Fri-Sat 18:00-02:00")?.[0].close.day !== 6 || t("Daily 11:00 AM – 11:00 PM")?.[0].close.hour !== 23 || t("Apr-Sep: Mon-Sun 12:30-23:30") !== null || t("Mon-Sat 11:00-20:00, Sun 12:00-18:00")?.length !== 7 || t("Tue/Wed/Fri 10:00-18:00, Sat 11:00-20:00")?.length !== 4 || t("Mon-Fri 8:00 AM-5:00 PM; Sat-Sun and public holidays 8:00 AM-6:00 PM")?.length !== 7 || t("Open 24 hours (per own site)")?.length !== 7 || t("Sundays 9:00 AM-4:00 PM")?.[0].open.day !== 0)(parseTimings) && "a Notion place's timings are read wrong",
       (AT_A_BAR.test("cocktail bars") || AT_A_BAR.test("specialty cafes") || !AT_A_BAR.test("karaoke bars") || !AT_A_BAR.test("board game cafes")) && "a bar or café read from places they love lets bars and cafés into Things to do",
       somewhereToGo(listPlace({ place_id: "x1234567890", name: "Off Beat Cafe", kind: "DO", tags: ["cafe", "art_culture", "quiet"], lat: 12.97, lng: 77.59 }, searchCities("Bengaluru", 1)[0]), "experiences") && "a Notion café filed as Do shows in Things to do",
+      (!mainlyNonVeg({ id: "a", displayName: { text: "Shivaji Military Hotel" } } as Place) || !mainlyNonVeg({ id: "b", displayName: { text: "Sushi Zen" } } as Place) || !mainlyNonVeg({ id: "c", displayName: { text: "Istanbul Döner" } } as Place) || mainlyNonVeg({ id: "d", displayName: { text: "Vidyarthi Bhavan" } } as Place) || !mainlyNonVeg(listPlace({ place_id: "x1234567891", name: "Coastal Kitchen", kind: "EAT", tags: ["seafood", "regional"], lat: 12.97, lng: 77.59 }, searchCities("Bengaluru", 1)[0]))) && "a meat- or fish-led place (by name, or a Notion place by its tags) passes for a vegetarian",
       (!POST_LINK.test("https://www.restaurantguru.com/Tasca-Lisbon") || !POST_LINK.test("https://www.openrice.com/en/hongkong/r-x") || POST_LINK.test("https://tascapete.pt") || POST_LINK.test("https://botanist.eatbu.com")) && "a review or directory page is taken as a Notion place's website",
       ((blr) => {
         const base = { place_id: "ChIJlistplace0001", name: "Test Mess", kind: "EAT" as const, tags: ["south_indian"], lat: 12.97, lng: 77.6 };
