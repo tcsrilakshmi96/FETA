@@ -1,0 +1,77 @@
+import "server-only";
+
+import { FAKE } from "@/lib/server/fake-places";
+import { cleanRoute, type RouteIn } from "@/lib/server/trip";
+import { veniceJson } from "@/lib/server/venice";
+
+// Plan a trip (founder, 1 Dec 2026: "i want to use venice for this trip
+// search"): Venice suggests where to stay in a place and plans the route, in
+// Feta's own words. Venice never receives Google content; hotels and the
+// places on each day come from Google, separately.
+
+export type Area = { name: string; why: string };
+
+// The famous areas to stay in a place ("Goa" → North Goa, South Goa,
+// Panjim), best first, for the dropdown after "Where to?". About ₹2.
+export async function areasFor(place: string, country: string): Promise<Area[]> {
+  // Test mode spends nothing: made-up areas.
+  if (FAKE) return [{ name: `North ${place}`, why: "cafés, markets and nightlife" }, { name: `South ${place}`, why: "quiet beaches" }, { name: `Old ${place}`, why: "old town and food" }];
+  const reply = await veniceJson<{ areas?: Partial<Area>[] }>(
+    [
+      {
+        role: "system",
+        content:
+          'You help travellers choose where to stay. Reply with only JSON: {"areas": [{"name": the area as locals and maps call it, "why": under 8 words on what it\'s like, e.g. "cafés, markets and nightlife"}]}. 3 to 5 areas, the most popular first. For a country or a large region, give its best places to base yourself (cities or regions); for a small town, its 2 or 3 parts, or [] if it has none worth choosing.',
+      },
+      { role: "user", content: `Where to stay in ${place}${country ? `, ${country}` : ""}?` },
+    ],
+    600,
+  );
+  return (reply.areas ?? [])
+    .filter((a) => typeof a.name === "string" && a.name.trim())
+    .slice(0, 5)
+    .map((a) => ({ name: String(a.name).trim().slice(0, 40), why: String(a.why ?? "").trim().slice(0, 60) }));
+}
+
+export type TripAsk = {
+  place: string;
+  country: string;
+  area: string | null; // where they'd like to stay, if they chose
+  start: string | null; // YYYY-MM-DD, or null when flexible
+  nights: number;
+  who: "solo" | "partner" | "friends" | "family" | "kids";
+  people: number;
+  budget: string; // in their words, e.g. "₹2,000–₹6,000 a night"
+  likes: string; // what Feta knows they like, in Feta's words
+};
+
+// The route: the places to stay, in order, with nights adding up to the
+// trip, a two-line story each and the areas to stay in. About ₹2–4.
+export async function routeFor(ask: TripAsk) {
+  if (FAKE) {
+    const first = Math.ceil(ask.nights / 2);
+    return cleanRoute({ title: ask.place, start: ask.start, who: ask.who, cities: [{ name: ask.place, country: ask.country, nights: first, story: "Made-up stop for testing.", focus: "beaches and cafés", areas: [], base: ask.area }, ...(ask.nights > 1 ? [{ name: "Gokarna", country: ask.country, nights: ask.nights - first, story: "Made-up second stop.", focus: "quiet beaches", areas: [] }] : [])] });
+  }
+  const reply = await veniceJson<RouteIn>(
+    [
+      {
+        role: "system",
+        content: `You plan trips for Feta, a going-out app. Reply with only JSON:
+{"title": the place, e.g. "Goa" or "Japan", "cities": [{"name", "country", "nights": a number, "story": two short sentences on why it's worth it for them, tied to what they like and the season (never invent who they're with or a taste they didn't give), "focus": 3 to 6 words, "areas": where to stay there when it matters, 2 to 4 [{"name", "why": under 8 words}], best fit first, else [] for a small town}]}
+Rules: the nights add up to exactly ${ask.nights}. A city or a small region is one stop unless it clearly splits (Goa → North Goa and South Goa for 4 nights or more). A country or a big region gets a sensible route of 2 to 5 stops in travel order. Never choose a destination they didn't name.`,
+      },
+      {
+        role: "user",
+        content: `Plan ${ask.nights} nights in ${ask.place}${ask.country ? `, ${ask.country}` : ""}${ask.start ? ` from ${ask.start}` : " (dates flexible)"}, for ${ask.people} ${ask.people === 1 ? "person" : "people"} (${ask.who}).${ask.area ? ` They'd like to stay in ${ask.area}.` : ""} Budget: ${ask.budget}.${ask.likes ? ` They like: ${ask.likes}.` : ""}`,
+      },
+    ],
+    2000,
+  );
+  const route = cleanRoute({ ...reply, start: ask.start, who: ask.who });
+  // The area they chose is where they stay in the place it belongs to.
+  if (ask.area && route.cities.length) {
+    const at = route.cities.findIndex((c) => (c.areas ?? []).some((a) => a.name.toLowerCase() === ask.area!.toLowerCase()) || c.name.toLowerCase() === ask.area!.toLowerCase());
+    if (at >= 0 && route.cities[at].name.toLowerCase() !== ask.area.toLowerCase()) route.cities[at] = { ...route.cities[at], base: ask.area };
+  }
+  return route;
+}

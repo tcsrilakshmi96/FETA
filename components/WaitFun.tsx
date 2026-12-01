@@ -8,7 +8,7 @@ import styles from "./WaitFun.module.css";
 // do you wanna play tic tac toe?"). A clock counts down the usual wait, a
 // line changes every few seconds, and past the usual time it says so
 // honestly. With `game`, tic-tac-toe against Feta while they wait.
-export type WaitKind = "picks" | "plan" | "read" | "draw" | "look" | "order" | "highlights" | "brands";
+export type WaitKind = "picks" | "plan" | "read" | "draw" | "look" | "order" | "highlights" | "brands" | "trip" | "areas";
 
 const WAIT: Record<WaitKind, { seconds: number; lines: string[] }> = {
   picks: {
@@ -36,6 +36,15 @@ const WAIT: Record<WaitKind, { seconds: number; lines: string[] }> = {
   highlights: {
     seconds: 6,
     lines: ["Reading what people say about it…", "Finding what not to miss…"],
+  },
+  // Plan a trip (founder, 1 Dec 2026): Venice plans the route.
+  trip: {
+    seconds: 20,
+    lines: ["Planning your route…", "Splitting the nights…", "Finding the best areas to stay…", "Thinking about the season…"],
+  },
+  areas: {
+    seconds: 6,
+    lines: ["Finding the best areas to stay…"],
   },
   brands: {
     seconds: 15,

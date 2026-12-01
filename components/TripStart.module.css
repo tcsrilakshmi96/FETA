@@ -1,0 +1,484 @@
+/* The start of a trip (mock-up, 1 Dec 2026): setup's look, plus a search,
+   dropdowns, a calendar, counters and a budget range. */
+.search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 0 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(var(--inkRGB), 0.1);
+  background: var(--sheet);
+  color: rgba(var(--inkRGB), 0.55);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  padding: 14px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+}
+
+.select {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(var(--inkRGB), 0.1);
+  background: var(--sheet);
+  font-size: 15px;
+  text-align: left;
+}
+
+.select span:last-child {
+  color: rgba(var(--inkRGB), 0.5);
+}
+
+.drop {
+  margin-top: 8px;
+  border-radius: 16px;
+  border: 1px solid rgba(var(--inkRGB), 0.1);
+  background: var(--sheet);
+  overflow: hidden;
+}
+
+.drop button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 11px 16px;
+  text-align: left;
+  border-top: 1px solid rgba(var(--inkRGB), 0.07);
+}
+
+.drop button:first-child {
+  border-top: 0;
+}
+
+.drop b {
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.drop small {
+  font-size: 12.5px;
+  color: rgba(var(--inkRGB), 0.6);
+}
+
+.drop .hit {
+  background: rgba(var(--inkRGB), 0.07);
+}
+
+.cal {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--sheet);
+}
+
+.cal > b {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  text-align: center;
+}
+
+.days i {
+  font-style: normal;
+  font-size: 11px;
+  color: rgba(var(--inkRGB), 0.5);
+}
+
+.days button {
+  min-height: 36px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.days .inRange {
+  background: rgba(var(--roseRGB, 239, 127, 156), 0.22);
+}
+
+.days .end {
+  background: var(--rose);
+  color: #1a1616;
+  font-weight: 600;
+}
+
+.count {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: var(--sheet);
+}
+
+.count small {
+  display: block;
+  font-size: 12.5px;
+  color: rgba(var(--inkRGB), 0.6);
+}
+
+.pm {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.pm button {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(var(--inkRGB), 0.2);
+  font-size: 18px;
+}
+
+.pm button:disabled {
+  opacity: 0.35;
+}
+
+.pm b {
+  min-width: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The group, as little figures: an adult and a smaller kid. */
+.people {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  min-height: 40px;
+  margin: 4px 4px 0;
+}
+
+.adult,
+.kid {
+  position: relative;
+  width: 14px;
+  height: 26px;
+  border-radius: 7px 7px 3px 3px;
+  background: var(--rose);
+}
+
+.adult::before,
+.kid::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: -12px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--rose);
+}
+
+.kid {
+  width: 11px;
+  height: 18px;
+  background: var(--saffron);
+}
+
+.kid::before {
+  left: 1.5px;
+  width: 8px;
+  height: 8px;
+  top: -10px;
+  background: var(--saffron);
+}
+
+.range {
+  position: relative;
+  height: 28px;
+  margin-top: 14px;
+}
+
+.range input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  margin: 0;
+  pointer-events: none;
+  background: none;
+  appearance: none;
+  -webkit-appearance: none;
+  accent-color: var(--rose);
+}
+
+.range input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(var(--inkRGB), 0.15);
+}
+
+.range input + input::-webkit-slider-runnable-track {
+  background: transparent;
+}
+
+.range input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  pointer-events: auto;
+  width: 24px;
+  height: 24px;
+  margin-top: -9px;
+  border-radius: 50%;
+  background: var(--ink);
+  border: 4px solid var(--rose);
+}
+
+/* The pages after (mock-up): route legs, stays, getting around, a day. */
+.leg {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--sheet);
+}
+
+.leg small,
+.stay small,
+.legRow small,
+.stop small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: rgba(var(--inkRGB), 0.62);
+}
+
+.legNo {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--rose);
+  color: #1a1616;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.stay {
+  display: grid;
+  grid-template-columns: 76px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  margin-top: 12px;
+  padding: 8px;
+  border-radius: 18px;
+  background: var(--sheet);
+  border: 1.5px solid transparent;
+}
+
+.stayOn {
+  border-color: var(--rose);
+}
+
+.stay img,
+.stop img {
+  width: 76px;
+  height: 76px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+.choose {
+  padding: 7px 12px;
+  border-radius: 99px;
+  border: 1px solid rgba(var(--inkRGB), 0.2);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.stayOn .choose {
+  border-color: var(--rose);
+  color: var(--roseText);
+  font-weight: 600;
+}
+
+.legRow {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  gap: 12px;
+  align-items: start;
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--sheet);
+}
+
+.legIcon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: rgba(var(--inkRGB), 0.07);
+  font-size: 18px;
+}
+
+.legRow .cost {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.day {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.stop {
+  display: grid;
+  grid-template-columns: 44px 56px 1fr;
+  gap: 10px;
+  align-items: center;
+}
+
+.stop img {
+  width: 56px;
+  height: 56px;
+}
+
+.at {
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--roseText);
+}
+
+/* Changing a day right on it: swap or remove a stop, add one. */
+.stopActs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.stopActs button {
+  white-space: nowrap;
+}
+
+.stopActs button {
+  padding: 4px 10px;
+  border-radius: 99px;
+  border: 1px solid rgba(var(--inkRGB), 0.15);
+  font-size: 12px;
+  color: rgba(var(--inkRGB), 0.8);
+}
+
+.addStop {
+  min-height: 44px;
+  border-radius: 14px;
+  border: 1px dashed rgba(var(--inkRGB), 0.25);
+  font-size: 14px;
+  color: rgba(var(--inkRGB), 0.75);
+}
+
+/* Chat inside the trip (like Mindtrip): a reply above a bar at the bottom. */
+.chat {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: grid;
+  gap: 8px;
+  margin: 0 -22px;
+  padding: 10px 22px 0;
+  background: linear-gradient(to bottom, transparent, var(--bg) 18px);
+}
+
+.said {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0;
+}
+
+.said span {
+  max-width: 80%;
+  padding: 8px 12px;
+  border-radius: 16px 16px 4px 16px;
+  background: var(--rose);
+  color: #1a1616;
+  font-size: 14px;
+}
+
+.reply {
+  margin: 0;
+  max-width: 88%;
+  padding: 9px 12px;
+  border-radius: 16px 16px 16px 4px;
+  background: var(--sheet);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.chatBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 4px 4px 4px 16px;
+  border-radius: 99px;
+  border: 1px solid rgba(var(--inkRGB), 0.15);
+  background: var(--sheet);
+}
+
+.chatBar input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  outline: none;
+}
+
+.chatBar button {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--rose);
+  color: #1a1616;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.monthRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.monthRow button {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-size: 20px;
+}
+
+.monthRow button:disabled,
+.days button:disabled {
+  opacity: 0.3;
+}

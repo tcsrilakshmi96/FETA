@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import LetsGo from "@/components/LetsGo";
 import PickDetails from "@/components/PickDetails";
 import TripCard from "@/components/TripCard";
+import TripRoute from "@/components/TripRoute";
 import { loadCity, type City } from "@/lib/cities";
 import { deleteTrip } from "@/lib/trip-client";
 import type { Pick } from "@/lib/picks-client";
@@ -16,6 +17,8 @@ import styles from "./TripPage.module.css";
 export default function TripPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  // Just planned: the route to change first (Plan a trip, step 3).
+  const step = useSearchParams().get("step");
   const [home, setHome] = useState<City | null>(null);
   const [detail, setDetail] = useState<Pick | null>(null);
   const [going, setGoing] = useState<Pick | null>(null);
@@ -33,6 +36,7 @@ export default function TripPage() {
     setHome(loadCity());
   }, []);
 
+  if (step === "route") return <TripRoute id={id} />;
   return (
     <main className={styles.screen}>
       <div className={styles.top}>

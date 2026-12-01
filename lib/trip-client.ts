@@ -26,6 +26,21 @@ export async function deleteTrip(id: string): Promise<boolean> {
   return !error;
 }
 
+// The start of a trip: "areas" (where to stay in a place) and "create" (the
+// route, planned and saved). Founder, 1 Dec 2026.
+export async function newTrip<T>(body: object): Promise<(T & { error?: string }) | null> {
+  await currentUserId();
+  const { data } = await supabase().auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) return null;
+  try {
+    const res = await fetch("/api/trip/new", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+    return (await res.json()) as T & { error?: string };
+  } catch {
+    return null;
+  }
+}
+
 export async function tripAction<T>(body: object): Promise<(T & { error?: string }) | null> {
   await currentUserId();
   const { data } = await supabase().auth.getSession();

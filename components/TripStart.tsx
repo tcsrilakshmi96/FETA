@@ -1,0 +1,373 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import WaitFun from "@/components/WaitFun";
+import { findCities, loadCity, type City } from "@/lib/cities";
+import { stayRange } from "@/lib/stay-budget";
+import { newTrip } from "@/lib/trip-client";
+import setup from "./Setup.module.css";
+import styles from "./TripStart.module.css";
+
+// Plan a trip (founder, 1 Dec 2026, from her approved mock-up): "Where to?"
+// as a search, then the famous areas to stay there (Venice); dates from a
+// calendar or flexible; who's going as counters; a budget a night or for the
+// whole trip per person. "Plan my trip" plans the route (Venice) and opens it.
+type Place = { name: string; country: string; cityId?: string };
+type Area = { name: string; why: string };
+const WEEK = ["M", "T", "W", "T", "F", "S", "S"];
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const TRIP_STEPS = 6;
+
+export function TripProgress({ at }: { at: number }) {
+  return (
+    <div className={setup.progress}>
+      {Array.from({ length: TRIP_STEPS }, (_, i) => (
+        <span key={i} className={i < at ? setup.done : ""} />
+      ))}
+    </div>
+  );
+}
+
+export default function TripStart() {
+  const router = useRouter();
+  const [home, setHome] = useState<City | null>(null);
+  const [step, setStep] = useState<1 | 2>(1);
+  const [q, setQ] = useState("");
+  const [found, setFound] = useState<City[]>([]);
+  const [place, setPlace] = useState<Place | null>(null);
+  const [areas, setAreas] = useState<Area[] | null>(null);
+  const [area, setArea] = useState<string | null>(null);
+  const [areasOpen, setAreasOpen] = useState(false);
+  // Today and the month on screen, read on the phone only.
+  const [today, setToday] = useState("");
+  const [month, setMonth] = useState<Date | null>(null);
+  const [from, setFrom] = useState<string | null>(null);
+  const [to, setTo] = useState<string | null>(null);
+  const [flexible, setFlexible] = useState(false);
+  const [flexNights, setFlexNights] = useState(4);
+  const [calOpen, setCalOpen] = useState(true);
+  const [adults, setAdults] = useState(2);
+  const [kids, setKids] = useState(0);
+  const [going, setGoing] = useState<"partner" | "friends" | "family">("partner");
+  const [per, setPer] = useState<"night" | "trip">("night");
+  const [budget, setBudget] = useState<[number, number] | null>(null);
+  const [planning, setPlanning] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the city and today are only readable in the browser
+    setHome(loadCity());
+    const now = new Date();
+    setToday(iso(now));
+    setMonth(new Date(now.getFullYear(), now.getMonth(), 1));
+  }, []);
+
+  // Free city search as they type (no AI, no Google).
+  useEffect(() => {
+    if (place || q.trim().length < 2) return;
+    let live = true;
+    const t = window.setTimeout(() => findCities(q).then((c) => live && setFound(c.slice(0, 4))), 200);
+    return () => {
+      live = false;
+      window.clearTimeout(t);
+    };
+  }, [q, place]);
+
+  const currency = home?.currency ?? "INR";
+  const range = stayRange(currency);
+  const scale = per === "night" ? { max: range.max * 5, step: range.step } : { max: range.max * 50, step: range.step * 10 };
+  const shownBudget: [number, number] = budget ?? (per === "night" ? [range.min * 2, range.max * 2] : [range.max * 7, range.max * 17]);
+  const money = (n: number) => new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 0 }).format(n);
+  const nights = flexible ? flexNights : from && to ? Math.round((new Date(to).getTime() - new Date(from).getTime()) / 86400000) : 0;
+
+  async function choose(p: Place) {
+    setPlace(p);
+    setQ(p.name);
+    setFound([]);
+    setArea(null);
+    setAreas(null);
+    setAreasOpen(true);
+    const r = await newTrip<{ areas: Area[] }>({ action: "areas", place: p.name, country: p.country, home: home?.id });
+    setAreas([...(r?.areas ?? []), { name: "Not sure yet", why: "Feta suggests where" }]);
+  }
+
+  function pick(day: string) {
+    setFlexible(false);
+    if (!from || to) {
+      setFrom(day);
+      setTo(null);
+    } else if (day > from) setTo(day);
+    else setFrom(day);
+  }
+
+  async function plan() {
+    if (!place) return;
+    setPlanning(true);
+    setError("");
+    const r = await newTrip<{ id: string }>({
+      action: "create",
+      place: place.name,
+      country: place.country,
+      area: area && area !== "Not sure yet" ? area : null,
+      start: flexible ? null : from,
+      nights: Math.max(1, nights),
+      adults,
+      kids,
+      with: adults > 1 && kids === 0 ? going : null,
+      budget: { per, min: shownBudget[0], max: shownBudget[1] },
+      home: home?.id,
+    });
+    if (r?.id) return router.push(`/trip/${r.id}?step=route`);
+    setPlanning(false);
+    setError(r?.error ?? "Couldn't plan the route just now. Try again.");
+  }
+
+  if (planning)
+    return (
+      <main className={setup.screen} style={{ justifyContent: "center", alignItems: "center" }}>
+        <WaitFun kind="trip" game />
+      </main>
+    );
+
+  if (step === 1)
+    return (
+      <main className={setup.screen}>
+        <div className={setup.top}>
+          <button type="button" onClick={() => router.push("/home")}>
+            ‹ Home
+          </button>
+          <span>Plan a trip · 1 of {TRIP_STEPS}</span>
+        </div>
+        <TripProgress at={1} />
+        <span className={setup.kick}>Plan a trip</span>
+        <h1 className={setup.title}>
+          Where <strong>to?</strong>
+        </h1>
+        <div className={styles.search}>
+          <span aria-hidden="true">⌕</span>
+          <input
+            id="trip-where"
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setPlace(null);
+              setAreas(null);
+              setArea(null);
+            }}
+            placeholder="A city, a region or a country"
+            aria-label="Where to?"
+            autoComplete="off"
+          />
+        </div>
+        {!place && q.trim().length >= 2 && (
+          <div className={styles.drop}>
+            {found.map((c) => (
+              <button key={c.id} type="button" onClick={() => choose({ name: c.name, country: c.countryName, cityId: c.id })}>
+                <b>{c.name}</b>
+                <small>{[c.region, c.countryName].filter(Boolean).join(", ")}</small>
+              </button>
+            ))}
+            {/* A country or a region ("Japan", "Kerala") isn't a city on the list. */}
+            <button type="button" onClick={() => choose({ name: q.trim(), country: "" })}>
+              <b>{q.trim()}</b>
+              <small>A country or a region</small>
+            </button>
+          </div>
+        )}
+        {place && (
+          <>
+            <p className={setup.label}>Where you&apos;d like to stay</p>
+            <button type="button" className={styles.select} onClick={() => setAreasOpen(!areasOpen)} aria-expanded={areasOpen}>
+              <span>{area ?? `Famous areas in ${place.name}`}</span>
+              <span aria-hidden="true">▾</span>
+            </button>
+            {areasOpen &&
+              (areas === null ? (
+                <div style={{ marginTop: 12 }}>
+                  <WaitFun kind="areas" compact />
+                </div>
+              ) : (
+                <div className={styles.drop}>
+                  {areas.map((a) => (
+                    <button
+                      key={a.name}
+                      type="button"
+                      className={area === a.name ? styles.hit : ""}
+                      onClick={() => {
+                        setArea(a.name);
+                        setAreasOpen(false);
+                      }}
+                    >
+                      <b>{a.name}</b>
+                      <small>{a.why}</small>
+                    </button>
+                  ))}
+                </div>
+              ))}
+          </>
+        )}
+        <div className={setup.grow} />
+        <button type="button" className="btn-primary" disabled={!place} onClick={() => setStep(2)}>
+          Next
+        </button>
+      </main>
+    );
+
+  // The month on screen, Monday first; days before today can't be chosen.
+  if (!month) return <main className={setup.screen} />;
+  const first = (month.getDay() + 6) % 7;
+  const inMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const cells = [...Array.from({ length: first }, () => null), ...Array.from({ length: inMonth }, (_, i) => iso(new Date(month.getFullYear(), month.getMonth(), i + 1)))];
+  const label = (d: string) => new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short" }).format(new Date(`${d}T12:00:00`));
+  const thisMonth = new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1, 1);
+  const ready = flexible || (from && to);
+
+  return (
+    <main className={setup.screen}>
+      <div className={setup.top}>
+        <button type="button" onClick={() => setStep(1)}>
+          ‹ Back
+        </button>
+        <span>Plan a trip · 2 of {TRIP_STEPS}</span>
+      </div>
+      <TripProgress at={2} />
+      <span className={setup.kick}>
+        {place?.name}
+        {area && area !== "Not sure yet" ? ` · ${area}` : ""}
+      </span>
+      <h1 className={setup.title}>
+        When, who and <strong>how much?</strong>
+      </h1>
+
+      <p className={setup.label}>Dates</p>
+      <button type="button" className={styles.select} onClick={() => setCalOpen(!calOpen)} aria-expanded={calOpen}>
+        <span>{flexible ? `Flexible · ${flexNights} nights` : from && to ? `${label(from)} – ${label(to)} · ${nights} nights` : from ? `From ${label(from)} · pick the last day` : "Pick your dates"}</span>
+        <span aria-hidden="true">▾</span>
+      </button>
+      {calOpen && (
+        <div className={styles.cal}>
+          <div className={styles.monthRow}>
+            <button type="button" aria-label="Last month" disabled={month <= thisMonth} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>
+              ‹
+            </button>
+            <b>{new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" }).format(month)}</b>
+            <button type="button" aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>
+              ›
+            </button>
+          </div>
+          <div className={styles.days}>
+            {WEEK.map((d, i) => (
+              <i key={i}>{d}</i>
+            ))}
+            {cells.map((d, i) =>
+              d === null ? (
+                <span key={`e${i}`} />
+              ) : (
+                <button
+                  key={d}
+                  type="button"
+                  disabled={d < today}
+                  className={!flexible && (d === from || d === to) ? styles.end : !flexible && from && to && d > from && d < to ? styles.inRange : ""}
+                  onClick={() => pick(d)}
+                >
+                  {Number(d.slice(8))}
+                </button>
+              ),
+            )}
+          </div>
+          <div className={`${setup.chips} ${setup.small}`}>
+            <button type="button" className={flexible ? setup.on : ""} onClick={() => setFlexible(!flexible)}>
+              Flexible
+            </button>
+          </div>
+          {flexible && (
+            <div className={styles.count}>
+              <span>
+                <b>Nights</b>
+                <small>A typical week, from a week today</small>
+              </span>
+              <span className={styles.pm}>
+                <button type="button" aria-label="One night less" disabled={flexNights <= 1} onClick={() => setFlexNights(flexNights - 1)}>
+                  −
+                </button>
+                <b>{flexNights}</b>
+                <button type="button" aria-label="One night more" disabled={flexNights >= 30} onClick={() => setFlexNights(flexNights + 1)}>
+                  +
+                </button>
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
+      <p className={setup.label}>Who&apos;s going</p>
+      {(
+        [
+          ["Adults", "18 and over", adults, setAdults, 1],
+          ["Kids", "Under 18", kids, setKids, 0],
+        ] as const
+      ).map(([what, sub, n, set, min]) => (
+        <div key={what} className={styles.count}>
+          <span>
+            <b>{what}</b>
+            <small>{sub}</small>
+          </span>
+          <span className={styles.pm}>
+            <button type="button" aria-label={`One less (${what.toLowerCase()})`} disabled={n <= min} onClick={() => set(n - 1)}>
+              −
+            </button>
+            <b>{n}</b>
+            <button type="button" aria-label={`One more (${what.toLowerCase()})`} disabled={n >= 20} onClick={() => set(n + 1)}>
+              +
+            </button>
+          </span>
+        </div>
+      ))}
+      <div className={styles.people} aria-hidden="true">
+        {Array.from({ length: Math.min(adults, 10) }, (_, i) => (
+          <span key={`a${i}`} className={styles.adult} />
+        ))}
+        {Array.from({ length: Math.min(kids, 10) }, (_, i) => (
+          <span key={`k${i}`} className={styles.kid} />
+        ))}
+      </div>
+      {adults > 1 && kids === 0 && (
+        <div className={`${setup.chips} ${setup.small}`}>
+          {(["partner", "friends", "family"] as const).map((g) => (
+            <button key={g} type="button" className={going === g ? setup.on : ""} onClick={() => setGoing(g)}>
+              {g === "partner" ? "Partner" : g === "friends" ? "Friends" : "Family"}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <p className={setup.label}>Budget</p>
+      <div className={setup.chips}>
+        <button type="button" className={per === "night" ? setup.on : ""} onClick={() => (setPer("night"), setBudget(null))}>
+          A night
+        </button>
+        <button type="button" className={per === "trip" ? setup.on : ""} onClick={() => (setPer("trip"), setBudget(null))}>
+          Whole trip, per person
+        </button>
+      </div>
+      <div className={styles.range}>
+        <input type="range" min={0} max={scale.max} step={scale.step} value={shownBudget[0]} onChange={(e) => setBudget([Math.min(Number(e.target.value), shownBudget[1] - scale.step), shownBudget[1]])} aria-label="From" />
+        <input type="range" min={0} max={scale.max} step={scale.step} value={shownBudget[1]} onChange={(e) => setBudget([shownBudget[0], Math.max(Number(e.target.value), shownBudget[0] + scale.step)])} aria-label="Up to" />
+      </div>
+      <p className={setup.hint}>
+        {money(shownBudget[0])} – {money(shownBudget[1])} {per === "night" ? "a night" : "per person, for the whole trip"}
+      </p>
+      {error && (
+        <p className={setup.hint} style={{ color: "var(--roseText)" }}>
+          {error}
+        </p>
+      )}
+
+      <div className={setup.grow} />
+      <button type="button" className="btn-primary" disabled={!ready} onClick={plan}>
+        Plan my trip
+      </button>
+    </main>
+  );
+}
