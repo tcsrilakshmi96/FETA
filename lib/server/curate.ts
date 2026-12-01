@@ -74,7 +74,7 @@ export type CurateInput = {
 
 // looked: the list places checked live that passed; mark: labels a place
 // Google's search found that is on a list too (free), else null.
-export type Curated = { looked: Candidate[]; mark: (c: Candidate) => Candidate | null };
+export type Curated = { looked: Candidate[]; mark: (c: Candidate) => Candidate | null; wildcard?: Candidate };
 
 // Lists first (founder, 22 Nov 2026: "your curated edge isn't in the
 // product yet"): a choice that this many list places already serve isn't
@@ -90,6 +90,7 @@ export type CurateResult = {
   fromLists?: string[]; // served by Feta's lists, so not searched on Google
   drops: DropCounts;
   named?: Candidate; // the place they searched for by name (search only)
+  wildcard?: Candidate; // one "something new for you" from her lists, outside what they chose
 };
 
 const POOL_MAX = 30;
@@ -225,7 +226,10 @@ export async function curate(input: CurateInput): Promise<CurateResult> {
     }
   }
 
-  return { pool, ranked, intents: looked, fromLists: fromLists.map((i) => i.id), drops, ...(namedCandidate ? { named: namedCandidate } : {}) };
+  // One wildcard a set, never in a search, a day plan or for someone who
+  // hasn't shared anything yet (founder, 1 Dec 2026: "innovative picks").
+  const wildcard = !input.search && !input.dayPlan && intents.some((i) => i.explicit) && lists?.wildcard && !pool.some((c) => c.place.id === lists.wildcard!.place.id) ? lists.wildcard : undefined;
+  return { pool, ranked, intents: looked, fromLists: fromLists.map((i) => i.id), drops, ...(namedCandidate ? { named: namedCandidate } : {}), ...(wildcard ? { wildcard } : {}) };
 }
 
 // Places in Feta's own order, without Gemini: the most of what they chose
@@ -235,9 +239,19 @@ export async function curate(input: CurateInput): Promise<CurateResult> {
 // (up to 3), so others take their turn at the top instead of the same place
 // leading every new list (founder, 1 Dec 2026: "my first pick is always
 // Kind Roastery"); what they asked for right now still leads.
+// Less safe, more Feta (founder, 1 Dec 2026: "still not showing innovative
+// picks"): a place with a story (her lists, a creator's post, a guide, a
+// local favourite, loved by Feta users) counts half a choice more, so does
+// one added to her lists in the last 14 days, and a very famous one (3,000+
+// reviews) half a choice less.
 export function listOrder(pool: Candidate[], looked: Intent[], shownBefore: Map<string, number> = new Map()): Ranked[] {
-  const weight = (c: Candidate) => (c.intents ?? []).reduce((n, id) => n + (looked.some((i) => i.id === id && NOW.includes(i.source)) ? 2 : 1), 0) - Math.min(3, shownBefore.get(c.place?.id) ?? 0);
   const listed = (c: Candidate) => (c.place.feta || c.fetaNote !== undefined || c.local || c.foundOn || c.featured || (c.lovedBy ?? 0) > 0 ? 1 : 0);
+  const weight = (c: Candidate) =>
+    (c.intents ?? []).reduce((n, id) => n + (looked.some((i) => i.id === id && NOW.includes(i.source)) ? 2 : 1), 0) -
+    Math.min(3, shownBefore.get(c.place?.id) ?? 0) +
+    listed(c) * 0.5 +
+    (c.fresh ? 0.5 : 0) -
+    ((c.place?.userRatingCount ?? 0) >= POPULAR_REVIEWS ? 0.5 : 0);
   return pool
     .map((c, index) => ({ c, index }))
     .sort((a, b) => weight(b.c) - weight(a.c) || listed(b.c) - listed(a.c) || a.c.km - b.c.km)

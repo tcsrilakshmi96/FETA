@@ -341,6 +341,12 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
   // Places: what they want, found, filtered, ranked, and the promise kept
   // (curate.ts). Events that fit first, then places to make 8; every other
   // place that passed is kept, in order, as backup.
+  // The places their lists of the last 3 days showed, so the same one
+  // doesn't lead every new list, and the wildcard takes turns.
+  const shownBefore = (recent ?? [])
+    .filter((s) => new Date(s.created_at).getTime() > Date.now() - 3 * 24 * 3600 * 1000)
+    .flatMap((s) => (s.picks as StoredPick[]).filter((p) => !p.spare).map((p) => p.placeId))
+    .reduce((m, id) => m.set(id, (m.get(id) ?? 0) + 1), new Map<string, number>());
   let found: CurateResult;
   let searchFailed = false;
   try {
@@ -360,12 +366,7 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
       // What the last day's sets searched, newest first, so a choice not
       // searched yet (just added in You) goes first.
       searchedBefore: (recent ?? []).filter((s) => new Date(s.created_at).getTime() > Date.now() - 24 * 3600 * 1000).map((s) => (s.searched as string[] | null) ?? []),
-      // The places their lists of the last 3 days showed, so the same one
-      // doesn't lead every new list.
-      shownBefore: (recent ?? [])
-        .filter((s) => new Date(s.created_at).getTime() > Date.now() - 3 * 24 * 3600 * 1000)
-        .flatMap((s) => (s.picks as StoredPick[]).filter((p) => !p.spare).map((p) => p.placeId))
-        .reduce((m, id) => m.set(id, (m.get(id) ?? 0) + 1), new Map<string, number>()),
+      shownBefore,
       extra,
       dayPlan: !!body.dayPlan,
       at,
@@ -373,7 +374,7 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
       ...(body.searches ? { searches: Math.min(4, Math.max(1, body.searches)) } : body.search ? { searches: 1 } : {}),
       ...(body.search ? { search: true } : {}),
       favourites: (intents) =>
-        fetaCandidates({ db, taste: effective, body, city, origin, exclude, needsDiet, intents: body.search ? intents.filter((i) => i.id === "asked") : intents }),
+        fetaCandidates({ db, taste: effective, body, city, origin, exclude, needsDiet, shownBefore, intents: body.search ? intents.filter((i) => i.id === "asked") : intents }),
     });
   } catch (error) {
     console.error(error);
@@ -412,6 +413,12 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
     picked.chosen.unshift(entry);
     if (at < 0 || at >= picked.shown) picked.shown = Math.min(picked.chosen.length, picked.shown + 1);
   }
+  // The wildcard is the 4th pick shown (or the last, in a short list), never
+  // pushing out what they asked for right now.
+  if (found.wildcard && !only && events.length + picked.shown >= 4 && !picked.chosen.some((c) => c.candidate.place.id === found.wildcard!.place.id)) {
+    const at = Math.max(0, Math.min(3 - events.length, picked.shown - 1));
+    picked.chosen.splice(at, 0, { candidate: found.wildcard, ranked: null });
+  }
   const result = { ...found, ...picked };
   if (result.chosen.length === 0 && events.length === 0) {
     // A failed search is never kept as "nothing fits" (audit, 24 Nov 2026:
@@ -446,7 +453,7 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
       kind,
       verdict: compromise ? "Skip unless" : (r?.verdict ?? "Good if you're nearby"),
       ...(compromise ? { skipUnless: compromise } : r?.verdict === "Skip unless" && r.skipUnless ? { skipUnless: r.skipUnless } : {}),
-      because: named ? `You searched for it.${candidate.outside?.length ? ` ${candidate.outside.join(" · ")}.` : ""}` : becauseFor(result.intents.filter((i) => candidate.intents?.includes(i.id))),
+      because: named ? `You searched for it.${candidate.outside?.length ? ` ${candidate.outside.join(" · ")}.` : ""}` : (candidate.wildcard ?? becauseFor(result.intents.filter((i) => candidate.intents?.includes(i.id)))),
       ...(candidate.fetaNote !== undefined ? { fetaNote: candidate.fetaNote } : {}),
       ...(candidate.foundOn && candidate.fetaNote === undefined ? { foundOn: candidate.foundOn } : {}),
       ...(candidate.local && candidate.fetaNote === undefined ? { local: true } : {}),
@@ -842,6 +849,7 @@ const LOCAL_LOOKUPS = 4;
 // Her Notion places built from their own facts cost nothing; up to 30 that
 // fit what they want, best fit first, go to the ranking.
 const FROM_DATA = 30;
+const FRESH_SINCE = "2026-12-01T12:00:00Z";
 // Featured in (founder, 24 Nov 2026: "hardly we see any featured lists"):
 // up to 4 whose tags match what they want; none that match nothing, as they
 // can't pass anyway. Someone who hasn't shared anything gets the guides' first 2.
@@ -866,6 +874,7 @@ async function fetaCandidates(ctx: {
   exclude: Set<string>;
   needsDiet: boolean;
   intents: Intent[];
+  shownBefore?: Map<string, number>;
 }): Promise<Curated> {
   const kinds: Kind[] = ctx.body.category === "food_drinks" ? ["EAT", "DRINK"] : ["DO"];
   const [curated, guides, community] = await Promise.all([
@@ -893,6 +902,11 @@ async function fetaCandidates(ctx: {
     ...listed.map((f) => [f.placeId, { guide: f.featuredIn!.guide, url: f.featuredIn!.url, searchHtml: "", name: f.name, tags: f.tags }] as const),
   ]);
   const notes = new Map(founder.map((f) => [f.placeId, f.note]));
+  // Added to her lists in the last 14 days (founder, 1 Dec 2026: "if
+  // something is newly added, lets also try to give that a preference");
+  // the first big import of 29-30 Nov doesn't count as new.
+  const since = Math.max(Date.now() - 14 * 24 * 3600 * 1000, Date.parse(FRESH_SINCE));
+  const fresh = new Set(fitting.filter((f) => f.addedAt && Date.parse(f.addedAt) > since).map((f) => f.placeId));
   const loved = new Map(((community.data ?? []) as { place_id: string; lovers: number; similar: number }[]).map((c) => [c.place_id, c]));
   const onList = (id: string) => notes.has(id) || loved.has(id) || creatorOf.has(id) || localIds.has(id) || featured.has(id);
   const tagsOf = new Map<string, { name: string; note?: string; tags?: string[] }>([...fitting.map((f) => [f.placeId, f] as const), ...[...featured.entries()].map(([id, f]) => [id, f] as const)]);
@@ -904,6 +918,7 @@ async function fetaCandidates(ctx: {
     ...(creatorOf.has(c.place.id) ? { foundOn: creatorOf.get(c.place.id) } : {}),
     ...(localIds.has(c.place.id) ? { local: true } : {}),
     ...(featured.has(c.place.id) ? { featured: { guide: featured.get(c.place.id)!.guide, url: featured.get(c.place.id)!.url, searchHtml: featured.get(c.place.id)!.searchHtml } } : {}),
+    ...(fresh.has(c.place.id) ? { fresh: true } : {}),
   });
   const mark = (c: Candidate) => (onList(c.place.id) ? label(c) : null);
   if (notes.size === 0 && loved.size === 0 && creatorOf.size === 0 && localIds.size === 0 && featured.size === 0) return { looked: [], mark };
@@ -949,7 +964,21 @@ async function fetaCandidates(ctx: {
     city: ctx.city,
     evening: !!ctx.body.evening,
   });
-  return { looked: passed.map(label), mark };
+  // The wildcard (founder, 1 Dec 2026: "innovative picks"): a place from her
+  // lists with a story (hers, a creator's post, a guide, a local favourite)
+  // that fits their diet, budget, distance and vibe but is none of what they
+  // chose; new to her lists first, then one not shown lately, then nearest.
+  // Built from its own facts, so it costs nothing.
+  const story = (id: string) => notes.has(id) || creatorOf.has(id) || localIds.has(id) || featured.has(id);
+  const outside = fitting.filter((f) => known.has(f.placeId) && story(f.placeId) && !ctx.exclude.has(f.placeId) && listFit(f, ctx.intents) === 0);
+  const wild = applyHardFilters(
+    outside.map((f) => known.get(f.placeId)!),
+    { taste: ctx.taste, category: ctx.body.category, when: ctx.body.when, origin: ctx.origin, exclude: ctx.exclude, city: ctx.city, evening: !!ctx.body.evening },
+  ).sort((a, b) => Number(fresh.has(b.place.id)) - Number(fresh.has(a.place.id)) || (ctx.shownBefore?.get(a.place.id) ?? 0) - (ctx.shownBefore?.get(b.place.id) ?? 0) || a.km - b.km)[0];
+  const wildTags = wild ? (tagsOf.get(wild.place.id)?.tags ?? []) : [];
+  const word = wildTags.find((t) => !t.includes("_") && !/^(quiet|buzzing|casual|date|groups|family|late night|fine dining|night out)$/.test(t));
+  const wildcard = wild ? { ...label(wild), intents: [], wildcard: `Something new for you${word ? `: ${word}` : ""}. A little outside what you chose.` } : undefined;
+  return { looked: passed.map(label), mark, ...(wildcard ? { wildcard } : {}) };
 }
 
 // How many Feta users recommend each pick, shown on the card.

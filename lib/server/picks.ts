@@ -428,7 +428,9 @@ export type FeaturedIn = { guide: string; url: string; searchHtml: string };
 export type FoundOn = { site: "YouTube" | "Instagram"; url: string };
 // outside: a place searched for by name that breaks their usual rules says
 // so on its card ("Above your usual budget"), instead of being hidden.
-export type Candidate = { place: Place; km: number; fetaNote?: string; intents?: string[]; lovedBy?: number; local?: boolean; foundOn?: FoundOn; featured?: FeaturedIn; outside?: string[]; listServes?: string[] };
+// fresh: added to her lists in the last 14 days. wildcard: Feta's one
+// "something new for you" of the set, outside what they chose.
+export type Candidate = { place: Place; km: number; fetaNote?: string; intents?: string[]; lovedBy?: number; local?: boolean; foundOn?: FoundOn; featured?: FeaturedIn; outside?: string[]; listServes?: string[]; fresh?: boolean; wildcard?: string };
 
 // How many places each hard filter removed, to explain an empty result.
 export type DropCounts = Record<"seen" | "far" | "price" | "diet" | "alcohol" | "hours" | "other", number>;
