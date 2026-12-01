@@ -11,6 +11,7 @@
 import { asksQuestion, homePicks, plainReply, tripDays, withDinner } from "@/lib/ask-rules";
 import { kindOfPlace } from "@/lib/place-words";
 import type { Place } from "@/lib/server/places";
+import { wholeSentences } from "@/lib/server/trip-plan";
 import { buildItinerary } from "@/lib/server/itinerary";
 import { parseRange, stayKind, stayRange } from "@/lib/stay-budget";
 import { cleanRoute, tripStart } from "@/lib/server/trip";
@@ -1088,6 +1089,7 @@ async function main() {
       (AT_A_BAR.test("cocktail bars") || AT_A_BAR.test("specialty cafes") || !AT_A_BAR.test("karaoke bars") || !AT_A_BAR.test("board game cafes")) && "a bar or café read from places they love lets bars and cafés into Things to do",
       somewhereToGo(listPlace({ place_id: "x1234567890", name: "Off Beat Cafe", kind: "DO", tags: ["cafe", "art_culture", "quiet"], lat: 12.97, lng: 77.59 }, searchCities("Bengaluru", 1)[0]), "experiences") && "a Notion café filed as Do shows in Things to do",
       (googlePlaceId("1332967594202378") || !googlePlaceId("ChIJrULFmP0XrjsRln0tgA4F-y0")) && "a page number from Instagram is taken as a Google place ID",
+      (wholeSentences("Mid-December is peak season in Goa, with dry, sunny days. Staying around Calangute puts you within walking distance of beach-side dinners, all the way to the Saturday Night Market and much more besides.", 120) !== "Mid-December is peak season in Goa, with dry, sunny days.") && "a trip stop's story is cut off mid-sentence",
       (planSearches([], { category: "experiences", when: "tonight", chose: true }).searched.length > 0 || planSearches([], { category: "experiences", when: "tonight" }).searched.length === 0) && "default things to do (escape rooms, comedy) fill in for someone whose choices her lists already serve",
       (listSource("Other", "https://www.ticketmaster.no/venue/john-dee", "Ticketmaster").source !== "local" || listSource("Other", "https://www.timeout.com/oslo/bars", "Time Out").source !== "featured") && "a ticket site counts as a guide that features a place",
       (forThingsToDo({ label: "quiet cafes", query: "quiet cafe with good coffee" }) || !forThingsToDo({ label: "board game cafes", query: "board game cafe" }) || !forThingsToDo({ label: "pottery", query: "pottery class" })) && "a café they love is searched in Things to do (and can only say none found)",

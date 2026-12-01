@@ -57,7 +57,7 @@ export async function routeFor(ask: TripAsk) {
       {
         role: "system",
         content: `You plan trips for Feta, a going-out app. Reply with only JSON:
-{"title": the place, e.g. "Goa" or "Japan", "cities": [{"name", "country", "nights": a number, "story": two short sentences on why it's worth it for them, tied to what they like and the season (never invent who they're with or a taste they didn't give), "focus": 3 to 6 words, "areas": where to stay there when it matters, 2 to 4 [{"name", "why": under 8 words}], best fit first, else [] for a small town}]}
+{"title": the place, e.g. "Goa" or "Japan", "cities": [{"name", "country", "nights": a number, "story": two short sentences, 30 words at most, on why it's worth it for them, tied to what they like and the season (never invent who they're with or a taste they didn't give), "focus": 3 to 6 words, "areas": where to stay there when it matters, 2 to 4 [{"name", "why": under 8 words}], best fit first, else [] for a small town}]}
 Rules: the nights add up to exactly ${ask.nights}. A city or a small region is one stop unless it clearly splits (Goa → North Goa and South Goa for 4 nights or more). A country or a big region gets a sensible route of 2 to 5 stops in travel order. Never choose a destination they didn't name.`,
       },
       {
@@ -68,10 +68,31 @@ Rules: the nights add up to exactly ${ask.nights}. A city or a small region is o
     2000,
   );
   const route = cleanRoute({ ...reply, start: ask.start, who: ask.who });
-  // The area they chose is where they stay in the place it belongs to.
+  // A story ends at a full sentence, never cut off mid-word (Goa, 2 Dec 2026).
+  route.cities = route.cities.map((c) => ({ ...c, story: wholeSentences(c.story, 220) }));
+  // The area they chose is where they stay, in the stop it belongs to: by
+  // the names in it ("Calangute & Baga" is in the stop with Baga), or the
+  // only stop there is.
   if (ask.area && route.cities.length) {
-    const at = route.cities.findIndex((c) => (c.areas ?? []).some((a) => a.name.toLowerCase() === ask.area!.toLowerCase()) || c.name.toLowerCase() === ask.area!.toLowerCase());
-    if (at >= 0 && route.cities[at].name.toLowerCase() !== ask.area.toLowerCase()) route.cities[at] = { ...route.cities[at], base: ask.area };
+    const words = placeWords(ask.area);
+    const at = route.cities.length === 1 ? 0 : route.cities.findIndex((c) => [c.name, ...(c.areas ?? []).map((a) => a.name)].some((n) => placeWords(n).some((w) => words.includes(w))));
+    if (at >= 0 && placeWords(route.cities[at].name).join(" ") !== words.join(" ")) route.cities[at] = { ...route.cities[at], base: ask.area };
   }
   return route;
+}
+
+// The words that name places ("Calangute & Baga" → calangute, baga).
+function placeWords(name: string) {
+  return name
+    .toLowerCase()
+    .split(/[^\p{L}]+/u)
+    .filter((w) => w.length > 2 && !["and", "the", "north", "south", "east", "west", "old", "new", "beach", "city"].includes(w));
+}
+
+// Up to n characters, ending at the last full sentence.
+export function wholeSentences(text: string, n: number) {
+  if (text.length <= n) return text;
+  const cut = text.slice(0, n);
+  const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));
+  return end > 40 ? cut.slice(0, end + 1) : `${cut.slice(0, cut.lastIndexOf(" "))}…`;
 }
