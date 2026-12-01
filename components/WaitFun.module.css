@@ -11,6 +11,12 @@
   --inkRGB: 26, 22, 22;
 }
 
+/* On a light card the board is white with dark marks, in either theme
+   (founder, 1 Dec 2026: "show tic tac toe in white"). */
+.onLight .board button {
+  background: #fff;
+}
+
 .row {
   display: flex;
   align-items: center;
