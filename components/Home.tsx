@@ -3,6 +3,7 @@
 import { firstSlotName } from "@/lib/slot-label";
 import { useEffect, useRef, useState } from "react";
 import { visitNumber } from "@/lib/visit";
+import { nearestFirst } from "@/lib/nearest";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import CheckIn from "@/components/CheckIn";
@@ -178,6 +179,14 @@ export default function Home() {
   // The first visit leads with the best fit (visits are counted from 1).
   const lead3 = (slot: Slot | undefined) => (slot && slot.picks.length ? slot.picks[Math.max(0, turn - 1) % Math.min(3, slot.picks.length)] : undefined);
   const eatTop = wantsFood && wantsDo && food && !food.loading ? lead3(food) : undefined;
+  // The thing to do this visit, unless one of the top 3 is much nearer the
+  // place to eat shown beside it (Eat and Do read as one outing; nearestFirst
+  // keeps it when it's already within 3 km).
+  const doTop = (slot: Slot | undefined) => {
+    const top = lead3(slot);
+    if (!slot || !top || !eatTop) return top;
+    return nearestFirst([top, ...slot.picks.slice(0, 3).filter((p) => p !== top)], eatTop)[0];
+  };
   const apart = (p: Pick) =>
     eatTop && eatTop.lat !== undefined && eatTop.lng !== undefined && p.lat !== undefined && p.lng !== undefined
       ? `${formatDistance(distanceKm({ lat: eatTop.lat, lng: eatTop.lng }, { lat: p.lat, lng: p.lng }), city.country)} from ${eatTop.name}`
@@ -227,7 +236,7 @@ export default function Home() {
   // "one category shouldn't overpower the other"; option F). No mascots on
   // Home's tiles; the cheese stays in Choose for me and Ask Feta.
   function cover(c: Category, slot: Slot | undefined) {
-    const top = lead3(slot);
+    const top = c === "experiences" ? doTop(slot) : lead3(slot);
     const label = c === "food_drinks" ? "EAT" : "DO";
     const tone = c === "food_drinks" ? styles.kEat : styles.kDo;
     const badge = top ? eventBadge(top, city.timeZone) : null;
