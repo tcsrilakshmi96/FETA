@@ -8,6 +8,7 @@ import { popUpSlot } from "@/lib/popups";
 import styles from "./SaveTaste.module.css";
 
 const ASKED_KEY = "feta.saveTasteAsked";
+const SEEN_AT = "feta.picksFirstSeen"; // when their picks first showed on Home
 
 // Sign-in after people have seen their picks, not before (testers: asking
 // first loses people). Asked once on Home; "Later" leaves it to You.
@@ -53,10 +54,21 @@ export default function SaveTaste({ ready, onRestored, places = true }: { ready:
     // Choose for me or another sheet (Round 5 review: two sheets stacked).
     let live = true;
     const slot = popUpSlot(2);
-    // Ready at once (so less important pop-ups wait for it), opening 8 s in.
+    // Ready at once (so less important pop-ups wait for it), opening 8 s
+    // after their picks first showed, counted once (founder, 1 Dec 2026: the
+    // sign-in pop-up wasn't being shown: people left Home within 8 s, and each
+    // return started the wait again). Back on Home after that, it opens
+    // a moment in.
+    let seenAt = Date.now();
+    try {
+      seenAt = Number(localStorage.getItem(SEEN_AT)) || seenAt;
+      localStorage.setItem(SEEN_AT, String(seenAt));
+    } catch {
+      // Then it waits the 8 s here.
+    }
     isSignedIn().then((signedIn) => {
       if (signedIn) return slot.none();
-      if (live) slot.ready(() => live && (setOpen(true), true), Date.now() + 8000);
+      if (live) slot.ready(() => live && (setOpen(true), true), Math.max(seenAt + 8000, Date.now() + 1500));
     });
     return () => {
       live = false;
