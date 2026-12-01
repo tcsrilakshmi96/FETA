@@ -62,12 +62,28 @@ export function searchCities(query: string, limit = 8): (City & { matched?: stri
 // and a trailing "City" or "DC" don't matter ("Montreal", "New York",
 // "Quebec City", "Washington DC"), a country or region ("Vietnam", "Bay
 // Area") means none.
+// A city by its name as written, in this order: the name exactly ("Mexico
+// City" is never Mexico in the Philippines; founder, 1 Dec 2026: 181 places
+// were filed there), then without a "City" or "DC" written after it ("New
+// York City", "Washington DC"), then a city called "<name> City" only in a
+// state of that name ("New York" is New York City; "Michigan" is never
+// Michigan City, Indiana, nor "Kansas" Kansas City, Missouri). A country's
+// name only matches a city in that country.
 export function cityNamed(name: string): City | null {
-  const plain = (n: string) => fold(n).replace(/\s+(city|d\.?\s?c\.?)$/, "").replace(/,$/, "").trim();
-  const q = plain(name);
+  const clean = (n: string) => fold(n).replace(/,$/, "").trim();
+  const strip = (n: string) => n.replace(/\s+(city|d\.?\s?c\.?)$/, "").trim();
+  const written = clean(name);
+  const q = strip(written);
   if (q.length < 2) return null;
-  const same = (n: string | undefined) => !!n && plain(n) === q;
-  return searchCities(q, 3).find((c) => same(c.name) || same(c.matched)) ?? null;
+  const country = isCountryName(name) ? countryCodeOf(name) : null;
+  const found = [...searchCities(written, 8), ...(q !== written ? searchCities(q, 8) : [])].filter((c) => !country || c.country === country);
+  const named = (c: (typeof found)[number], n: string) => [c.name, c.matched].some((x) => !!x && clean(x) === n);
+  return (
+    found.find((c) => named(c, written)) ??
+    (q !== written ? found.find((c) => named(c, q)) : undefined) ??
+    found.find((c) => [c.name, c.matched].some((x) => !!x && strip(clean(x)) === q) && clean(c.region ?? "") === q) ??
+    null
+  );
 }
 
 export function cityById(id: string | undefined | null): City | null {
