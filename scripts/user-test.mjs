@@ -22,7 +22,7 @@ const P = {
   // Barbara, London (founder, 24 Nov 2026): vegan; chic and classic,
   // minimalist but classy and luxurious; no loud places; likes to explore
   // new things to do; studied fashion, knows her brands.
-  diet: /^Vegan$/,
+  diet: new RegExp(process.env.TEST_DIET ?? "^Vegan$"),
   loves: (process.env.TEST_LOVES ?? "Mildreds|Kew Gardens").split("|"),
   cuisines: new RegExp(process.env.TEST_CUISINES ?? "^(Japanese|Italian|Middle Eastern|Mediterranean)", "i"),
   own: process.env.TEST_OWN ?? "quiet, elegant places, nothing loud",
@@ -169,7 +169,7 @@ try {
         // A vibe card or anything else: the calm one, else the first choice.
         await p.evaluate((src) => { const all = [...document.querySelectorAll("main button")].filter((b) => !/Continue|Next|Save|Back|Skip/.test(b.textContent ?? "")); (all.find((b) => new RegExp(src, "i").test(b.textContent ?? "")) ?? all[0])?.click(); }, P.vibe.source);
       }
-      await click(/^(Continue|Next|Save|Done)/);
+      await click(/^(Continue|Next|Save(?!d)|Done)/);
       await wait(1500);
       // "Recommend them to people like you?" comes after the places.
       if (await click(/^Yes, recommend them/)) await wait(1500);
