@@ -30,7 +30,8 @@ export type Place = {
   // A place from the founder's lists, built from Feta's own data with no
   // live Google check (list-place.ts): hours it has no timings for, a diet
   // answer that's an estimate, and its own picture.
-  feta?: { listed: true; hoursUnknown?: boolean; vegUnconfirmed?: boolean; picture?: string };
+  // hoursFromGoogle: her place had no hours of its own, so Google's were asked for live.
+  feta?: { listed: true; hoursUnknown?: boolean; hoursFromGoogle?: boolean; vegUnconfirmed?: boolean; picture?: string };
 };
 
 const BASE = "https://places.googleapis.com/v1";
@@ -280,4 +281,21 @@ export function bestPhoto(place: Place) {
       return author && !own.includes(author) && !author.includes(own.split(" ")[0] ?? "");
     }) ?? photos[0]
   );
+}
+
+// Her list place with no hours of its own gets Google's, asked for live
+// (founder, 1 Dec 2026: "let google check the time, but i am just worried
+// about the time"): at most 2 seconds, else it stays "Hours not available"
+// and nothing waits longer. About ₹1.7 each.
+export async function withGoogleHours(place: Place, needsDiet: boolean): Promise<Place> {
+  if (!place.feta?.hoursUnknown) return place;
+  const live = await Promise.race([placeDetails(place.id, needsDiet).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 2000))]);
+  if (!live?.regularOpeningHours && !live?.currentOpeningHours && !live?.businessStatus) return place;
+  return {
+    ...place,
+    regularOpeningHours: live.regularOpeningHours,
+    currentOpeningHours: live.currentOpeningHours,
+    businessStatus: live.businessStatus ?? place.businessStatus,
+    feta: { ...place.feta, hoursUnknown: !live.regularOpeningHours && !live.currentOpeningHours, hoursFromGoogle: true },
+  };
 }

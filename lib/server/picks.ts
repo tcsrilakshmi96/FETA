@@ -831,7 +831,8 @@ function timeIn(iso: string, timeZone: string) {
 // The live Google line, always ending in the unchanged words "Google Maps".
 function googleLine(place: Place, when: When, city: City) {
   // Her list places: their own checked timings, so no Google words (30 Nov 2026).
-  if (place.feta) return place.feta.hoursUnknown ? "Hours not available" : listedLine(place, when, city);
+  // Hours Google gave for one of hers keep Google's words.
+  if (place.feta) return place.feta.hoursUnknown ? "Hours not available" : place.feta.hoursFromGoogle ? googleHoursLine(place, when, city) : listedLine(place, when, city);
   return googleHoursLine(place, when, city);
 }
 const listedLine = (place: Place, when: When, city: City) => googleHoursLine(place, when, city).replace(/ · checked on Google Maps$/, "");

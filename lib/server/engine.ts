@@ -6,7 +6,7 @@ import { cityById, isSmallCity } from "@/lib/server/cities";
 import { createHash } from "node:crypto";
 import { budgetToday, claimEventsCache, later, LimitReached, limitNoticeHere, saveEventsCache, serverWriteKey } from "@/lib/server/costs";
 import { loadTaste, tasteFingerprint, userDb, userIdFor } from "@/lib/server/taste";
-import { placeDetails, type Place } from "@/lib/server/places";
+import { placeDetails, withGoogleHours, type Place } from "@/lib/server/places";
 import { becauseFor, curate, eventsFirst, pickFrom, type Curated, type CurateResult } from "@/lib/server/curate";
 import { allIntents, intentWords, plainText, type Intent } from "@/lib/server/intents";
 import { inSentence, learnedKey, readTaste } from "@/lib/server/taste-reader";
@@ -574,7 +574,7 @@ async function showStored(
   );
   // Her Notion places come back from their own facts; the rest are checked live.
   const fromData = await listPlacesById(ctx.db, placeStored.map((s) => s.placeId), ctx.city).catch(() => new Map<string, Place>());
-  const live = await Promise.all(placeStored.map((s) => fromData.get(s.placeId) ?? placeDetails(s.placeId, ctx.needsDiet)));
+  const live = await Promise.all(placeStored.map((s) => (fromData.has(s.placeId) ? withGoogleHours(fromData.get(s.placeId)!, ctx.needsDiet) : placeDetails(s.placeId, ctx.needsDiet))));
   const places = live.filter((p): p is Place => !!p);
   // A bar or café shown as a thing to do (karaoke, a rooftop) was checked
   // against what they asked for when it was chosen.
@@ -849,6 +849,7 @@ const LOCAL_LOOKUPS = 4;
 // Her Notion places built from their own facts cost nothing; up to 30 that
 // fit what they want, best fit first, go to the ranking.
 const FROM_DATA = 30;
+const HOURS_LOOKUPS = 6;
 const FRESH_SINCE = "2026-12-01T12:00:00Z";
 // Featured in (founder, 24 Nov 2026: "hardly we see any featured lists"):
 // up to 4 whose tags match what they want; none that match nothing, as they
@@ -949,9 +950,16 @@ async function fetaCandidates(ctx: {
     ...(ctx.body.search ? [] : [...loved.values()].filter((c) => c.similar > 0 && !ctx.exclude.has(c.place_id)).slice(0, COMMUNITY_LOOKUPS).map((c) => c.place_id)),
   ];
   stamp(`lists read (${known.size} from data, ${lookups.length} to check live)`);
-  const live = await Promise.all([...new Set(lookups)].filter((id) => !known.has(id)).map((id) => placeDetails(id, ctx.needsDiet)));
-  stamp("list places checked live");
-  const places = [...fromData.map((id) => known.get(id)!), ...live]
+  // Hers with no hours of their own get Google's, for the ones likely to be
+  // shown (at most 6, at the same time as the other checks, 2 s at most).
+  const noHours = new Set(fromData.filter((id) => known.get(id)?.feta?.hoursUnknown).slice(0, HOURS_LOOKUPS));
+  const [live, timed] = await Promise.all([
+    Promise.all([...new Set(lookups)].filter((id) => !known.has(id)).map((id) => placeDetails(id, ctx.needsDiet))),
+    Promise.all([...noHours].map((id) => withGoogleHours(known.get(id)!, ctx.needsDiet))),
+  ]);
+  const hoursFor = new Map(timed.map((p) => [p.id, p]));
+  stamp(`list places checked live (${noHours.size} for hours)`);
+  const places = [...fromData.map((id) => hoursFor.get(id) ?? known.get(id)!), ...live]
     .filter((p): p is Place => !!p)
     // A local favourite matched by name only: a food one must really be a place to eat or drink.
     .filter((p) => !(creatorOf.has(p.id) || localIds.has(p.id) || featured.has(p.id)) || ctx.body.category !== "food_drinks" || mainlyOf(p, "food_drinks"));
