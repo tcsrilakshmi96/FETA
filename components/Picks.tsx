@@ -7,7 +7,7 @@ import CheesePull, { whatsNew } from "@/components/CheesePull";
 import WhereSheet from "@/components/WhereSheet";
 import LetsGo from "@/components/LetsGo";
 import Mascot from "@/components/Mascot";
-import PickDetails, { curatedLabel, GoogleLine, kindLabel, SearchChip, stars, verdictLabel } from "@/components/PickDetails";
+import PickDetails, { curatedLabel, GoogleLine, kindLabel, SearchChip, stars } from "@/components/PickDetails";
 import PickPhoto from "@/components/PickPhoto";
 import PlanSheet from "@/components/PlanSheet";
 import TabBar from "@/components/TabBar";
@@ -436,7 +436,6 @@ export default function Picks() {
                     {isNew(hero.placeId) && <span className={styles.newTag}>New</span>}
                     {where(hero)}
                   </span>
-                  <span className={styles.verdict}>{verdictLabel(hero)}</span>
                 </span>
                 {hero.because && <span className={styles.because}>{hero.because}</span>}
                 {hero.fetaNote && <span className={styles.fetaNote}>“{hero.fetaNote}”</span>}
@@ -488,10 +487,9 @@ export default function Picks() {
                     <span className={styles.rowMeta}>
                       {isNew(p.placeId) && <span className={styles.newTag}>New</span>}
                       {[where(p), p.event ? p.chips[0] : null].filter(Boolean).join(" · ")}
-                      {p.verdict === "Worth a detour" && <span className={styles.rowDetour}>{verdictLabel(p)}</span>}
                     </span>
                     {/* The facts behind it on every card (testers, 26 Nov 2026: "proof"): its hours
-                        with Google's credit, and whether it's in their budget; the full verdict is in Details. */}
+                        with Google's credit, and whether it's in their budget. */}
                     {!p.event && (
                       <span className={styles.rowFacts}>{[p.chips.includes("In your budget ✓") ? "In your budget ✓" : null, p.googleLine.replace(/ · checked on Google Maps$/, "")].filter(Boolean).join(" · ")}</span>
                     )}

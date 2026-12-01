@@ -870,6 +870,10 @@ function chips(c: Candidate, taste: Taste, city: City, wholeCity = false): strin
   // budget, not a price (user test, 24 Nov 2026: "£90+ ✓" on a £20 café read
   // as what it costs).
   if (spendRange(taste.answers) && isMainlyFoodOrDrink(c.place) && priceFit(c.place, taste.answers, city) === "fits") out.push("In your budget ✓");
+  // A real catch, as a fact (founder, 29 Nov 2026, in place of "Skip unless…"):
+  // it closes within the next 75 minutes.
+  const close = c.place.currentOpeningHours?.nextCloseTime;
+  if (close && tonightMeansNow(city) && city.timeZone !== "UTC" && new Date(close).getTime() - Date.now() < 75 * 60000) out.push(`Closes at ${timeIn(close, city.timeZone)}`);
   if (!wholeCity) out.push(tooFar(c.km, taste.answers) ? `${formatDistance(c.km, city.country)} away${c.outside?.length ? "" : " · a trip out"}` : `${formatDistance(c.km, city.country)} ✓`);
   return out;
 }

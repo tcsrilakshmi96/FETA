@@ -40,16 +40,8 @@ export function curatedLabel(p: { lovedBy?: number; local?: boolean; foundOn?: {
   return lovedLabel(p.lovedBy) ?? (p.local ? "📍 Local favourite" : p.featured ? `📰 Featured in ${p.featured.guide}` : null);
 }
 
-// The verdict in words. With "Anywhere in <city>" Feta doesn't know where
-// they are, so no "detour" or "nearby" (testers: "a detour from where?").
-export function verdictLabel(p: Pick) {
-  if (p.verdict === "Skip unless") return `Skip unless ${p.skipUnless ?? "you're curious"}`;
-  const anywhere = !p.event && !p.distanceKm;
-  if (anywhere && p.verdict === "Worth a detour") return "One of the best";
-  if (anywhere && p.verdict === "Good if you're nearby") return "A good pick";
-  return p.verdict;
-}
-
+// No verdicts on cards or here (founder, 29 Nov 2026: "worth a detour, good
+// if you are nearby… mostly not accurate"); a real catch is a chip.
 export default function PickDetails({
   pick,
   onClose,
@@ -73,8 +65,6 @@ export default function PickDetails({
       live = false;
     };
   }, [pick]);
-
-  const verdict = verdictLabel(pick);
 
   return (
     <>
@@ -111,7 +101,6 @@ export default function PickDetails({
           {[stars(pick), pick.area, pick.distanceKm ? formatDistance(pick.distanceKm, pick.country) : null, pick.event && pick.chips[0]].filter(Boolean).join(" · ")}
         </p>
         <h2 className={styles.name}>{pick.name}</h2>
-        <p className={styles.verdict}>{verdict}</p>
 
         {pick.event ? <SearchChip html={pick.event.searchHtml} /> : <div className={styles.google}><GoogleLine pick={pick} /></div>}
         {pick.featured && (
