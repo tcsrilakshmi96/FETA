@@ -18,6 +18,7 @@ import { tooFar, type FoundOn, type Kind, type Taste } from "@/lib/server/picks"
 const LOCATE_AT_ONCE = 10;
 const DUE_MS = 25 * 24 * 3600 * 1000;
 const RETRY_MS = 24 * 3600 * 1000;
+const locating = new Map<string, number>();
 
 export type FounderPlace = { placeId: string; name: string; note: string; tags: string[]; kind: Kind; km: number; local: boolean; foundOn?: FoundOn; featuredIn?: { guide: string; url: string }; place?: Place };
 
@@ -44,7 +45,12 @@ export async function founderPlacesNear(db: SupabaseClient, opts: { city: City; 
   // One Google couldn't find is tried again the next day, not on every
   // search (audit, 24 Nov 2026: up to ₹17 a search for places gone from Google).
   const age = (r: { located_at: string | null }) => (r.located_at ? Date.now() - new Date(r.located_at).getTime() : Infinity);
-  const due = rows.filter((r) => (r.lat === null ? age(r) > RETRY_MS : age(r) > DUE_MS)).slice(0, LOCATE_AT_ONCE);
+  // A place being looked up by another search (Home asks for food and things
+  // to do at once) isn't paid for twice (audit, 30 Nov 2026).
+  const now = Date.now();
+  for (const [id, at] of locating) if (now - at > 10 * 60 * 1000) locating.delete(id);
+  const due = rows.filter((r) => !locating.has(r.place_id) && (r.lat === null ? age(r) > RETRY_MS : age(r) > DUE_MS)).slice(0, LOCATE_AT_ONCE);
+  for (const r of due) locating.set(r.place_id, now);
   // Looked up after the reply (founder, 30 Nov 2026: picks must be instant):
   // a place still without a location is left out this once, and one due a
   // refresh is shown where it was.
