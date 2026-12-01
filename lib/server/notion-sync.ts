@@ -155,6 +155,7 @@ export function googlePlaceId(id: string) {
 // is "📰 Featured in <site>" with the article's link; an "Other" pick whose
 // link is an Instagram post counts as Instagram. The database keeps a booking
 // or review site from ever being a "Featured in".
+const TICKET_SITE = /\b(ticketmaster|eventbrite|dice\.fm|songkick|bandsintown|seetickets|axs|livenation|live nation|stubhub|tixr|fever(up)?|bookmyshow|district|skiddle|ra\.co|resident advisor|zomato|swiggy|tripadvisor|yelp|opentable|resy|tock|sevenrooms|thefork|google)\b/i;
 export function listSource(source: string, link: string, who: string): { source: "local" | "creator" | "featured" | "founder"; found_on?: string; link?: string } {
   // Her own ★ place: only its checked facts are added (sync_notion_places).
   if (source === "My places") return { source: "founder" };
@@ -167,6 +168,9 @@ export function listSource(source: string, link: string, who: string): { source:
   } catch {
     return { source: "local" };
   }
+  // A ticket, booking or review site isn't a guide that features a place
+  // (founder's city check, 1 Dec 2026: "Featured in Ticketmaster").
+  if (TICKET_SITE.test(host) || TICKET_SITE.test(who)) return { source: "local" };
   const guide = (who && !who.startsWith("@") ? who : host).replace(/[<>]/g, "").trim().slice(0, 60);
   return { source: "featured", found_on: guide, link };
 }
