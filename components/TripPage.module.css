@@ -28,3 +28,26 @@
   background: rgba(255, 176, 32, 0.22);
   font-weight: 500;
 }
+
+/* Remove this trip, at the end of the page, asked once. */
+.remove {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 28px 0 40px;
+  font-size: 14px;
+  color: rgba(var(--inkRGB), 0.7);
+}
+
+.remove button {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 99px;
+  font-size: 14px;
+}
+
+.remove .removeYes {
+  border: 1px solid var(--roseText);
+  color: var(--roseText);
+}

@@ -19,6 +19,13 @@ export async function loadTrips(): Promise<{ id: string; title: string }[]> {
   return data ?? [];
 }
 
+// Deleting a trip (founder, 1 Dec 2026), from Saved or the trip's own page.
+export async function deleteTrip(id: string): Promise<boolean> {
+  await currentUserId();
+  const { error } = await supabase().from("trips").delete().eq("id", id);
+  return !error;
+}
+
 export async function tripAction<T>(body: object): Promise<(T & { error?: string }) | null> {
   await currentUserId();
   const { data } = await supabase().auth.getSession();

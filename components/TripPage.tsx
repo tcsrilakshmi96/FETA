@@ -6,6 +6,7 @@ import LetsGo from "@/components/LetsGo";
 import PickDetails from "@/components/PickDetails";
 import TripCard from "@/components/TripCard";
 import { loadCity, type City } from "@/lib/cities";
+import { deleteTrip } from "@/lib/trip-client";
 import type { Pick } from "@/lib/picks-client";
 import styles from "./TripPage.module.css";
 
@@ -18,6 +19,14 @@ export default function TripPage() {
   const [home, setHome] = useState<City | null>(null);
   const [detail, setDetail] = useState<Pick | null>(null);
   const [going, setGoing] = useState<Pick | null>(null);
+  // Remove this trip (founder, 1 Dec 2026), asked once on the page itself.
+  const [removing, setRemoving] = useState<"" | "ask" | "busy">("");
+
+  async function remove() {
+    setRemoving("busy");
+    if (await deleteTrip(id)) router.push("/lists");
+    else setRemoving("ask");
+  }
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the city is only readable in the browser
@@ -35,6 +44,23 @@ export default function TripPage() {
         </button>
       </div>
       <TripCard id={id} home={home} onStop={setDetail} page />
+      <div className={styles.remove}>
+        {removing ? (
+          <>
+            <span>Remove this trip? It can&apos;t be brought back.</span>
+            <button type="button" className={styles.removeYes} disabled={removing === "busy"} onClick={remove}>
+              Yes, remove
+            </button>
+            <button type="button" onClick={() => setRemoving("")}>
+              Keep it
+            </button>
+          </>
+        ) : (
+          <button type="button" className={styles.removeYes} onClick={() => setRemoving("ask")}>
+            Remove this trip
+          </button>
+        )}
+      </div>
       {detail && (
         <PickDetails
           pick={detail}

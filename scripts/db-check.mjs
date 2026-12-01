@@ -68,6 +68,11 @@ try {
   ok("A share of their own saved plan", !!mine?.id && !own.error, own.error?.message);
   const other = await db.from("shares").insert({ user_id: me, kind: "pick", payload: { title: "A pick", stops: [{ placeId: place, kind: "EAT" }] }, plan_id: "00000000-0000-4000-8000-000000000001" }).select("slug").single();
   ok("A share can't point at someone else's saved plan", !!other.error);
+  // Remove this trip, from Saved or the trip's page (founder, 1 Dec 2026).
+  const { data: trip } = await db.from("trips").insert({ user_id: me, title: "3 nights in Varkala" }).select("id").single();
+  await db.from("trips").delete().eq("id", trip?.id ?? "");
+  const { data: left } = await db.from("trips").select("id").eq("id", trip?.id ?? "");
+  ok("A trip can be removed", !!trip?.id && (left ?? []).length === 0);
 
   // Marking replies seen still works on a share.
   if (plan.slug) {
