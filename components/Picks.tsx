@@ -33,7 +33,10 @@ const CATEGORY_KEY = "feta.category";
 // Not my vibe (founder, 18 Nov 2026, mock-up https://claude.ai/artifact/NxTQsfZQQQk63TYVz5BcF5):
 // reasons written from the place itself, and each one changes what Feta
 // finds from then on (with Undo), instead of a loose word for the ranking.
-type Reason = { label: string; sub: string; learn?: () => Promise<{ said: string; undo: () => void } | null> };
+// noted: kept with the skip (the place never comes back), nothing else
+// changes (founder, 1 Dec 2026: "i just dont like it and there is no way i
+// can say that").
+type Reason = { label: string; sub: string; learn?: () => Promise<{ said: string; undo: () => void } | null>; noted?: boolean };
 const DISTANCES: [string, number][] = [["closer_1km", 1], ["walk_2km", 2], ["ride_5km", 5], ["city", 15]];
 
 // One level cheaper: the top of their range comes down ("Depends" becomes up to the middle).
@@ -65,6 +68,7 @@ function reasonsFor(pick: Pick, distanceText: string): Reason[] {
     (pick.priceLevel ?? 0) >= 2 || answers.spend.length ? { label: "Too pricey", sub: "your budget comes down a level", learn: change({ ...answers, spend: cheaper(answers.spend) }, "cheaper places") } : null,
     closer && pick.distanceKm > 0 ? { label: `Too far (${distanceText})`, sub: `up to ${closer[1]} km from now on`, learn: change({ ...answers, distance: closer[0] }, `up to ${closer[1]} km`) } : null,
     { label: "Been there", sub: "moves it to Been" },
+    { label: "Just not for me", sub: "it won't come back", noted: true },
   ];
   return all.filter((r): r is Reason => !!r);
 }
@@ -108,6 +112,8 @@ export default function Picks() {
   // Nov 2026: one owner, no copies to disagree).
   const lists = usePicks();
   const [sheet, setSheet] = useState<Sheet>(null);
+  // "Something else? Say why" in the skip pop-up.
+  const [otherWhy, setOtherWhy] = useState("");
   const [tweakNote, setTweakNote] = useState("");
   const [tweakPick, setTweakPick] = useState<string[]>([]);
   const [withKids, setWithKids] = useState(false);
@@ -294,7 +300,8 @@ export default function Picks() {
 
   async function giveReason(pick: Pick, reason: Reason) {
     setSheet(null);
-    savePickAction(pick.placeId, "skipped", { reason: reason.label, category, cityId: city!.id });
+    savePickAction(pick.placeId, "skipped", { reason: reason.label.slice(0, 200), category, cityId: city!.id });
+    if (reason.noted) return toast("Got it. It won't come back.");
     if (!reason.learn) {
       savePickAction(pick.placeId, "been", { category, cityId: city!.id });
       toast("Moved to Been");
@@ -636,6 +643,20 @@ export default function Picks() {
                     </button>
                   ))}
                 </div>
+                {/* Something else, in their own words (kept with the skip). */}
+                <form
+                  className={styles.sayIt}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const said = otherWhy.trim();
+                    if (said) {
+                      setOtherWhy("");
+                      giveReason(sheet.pick, { label: said, sub: "", noted: true });
+                    }
+                  }}
+                >
+                  <input value={otherWhy} onChange={(e) => setOtherWhy(e.target.value)} placeholder="Something else? Say why" aria-label="Something else? Say why" maxLength={200} enterKeyHint="send" />
+                </form>
                 <button type="button" className={styles.oops} onClick={() => unskip(sheet.pick, sheet.at)}>
                   Oops, keep it
                 </button>
