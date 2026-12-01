@@ -331,7 +331,7 @@ export default function StyleBrands() {
           {found ? (
             // Homegrown only holds here too.
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {found.loading && <WaitFun kind="brands" compact onLight />}
+              {found.loading && <WaitFun kind="brands" compact />}
               <span className={s.small}>
                 {found.loading
                   ? ""
@@ -360,7 +360,7 @@ export default function StyleBrands() {
               </button>
             ))}
           </div>
-          {all === null && <WaitFun kind="brands" compact onLight game />}
+          {all === null && <WaitFun kind="brands" compact game />}
           <span className={s.small}>
             {all === null ? "" : tab === FOR_YOU ? `All your styles mixed: brands that fit more of them come first. ${shown.length} in ${country}.` : `Only ${lens?.short.toLowerCase()} brands, in ${country}, within your budget. ${shown.length} found.`}
           </span>
