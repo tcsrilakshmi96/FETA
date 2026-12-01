@@ -224,7 +224,9 @@ export async function syncNotionPlaces(db: SupabaseClient, opts: { city?: string
       continue;
     }
     const cityName = pick(p.City);
-    const city = cityNamed(cityName);
+    // A row filed under a state or country ("Michigan") is in the city its
+    // Area names, as for events (founder, 1 Dec 2026).
+    const city = cityOf({ City: cityName, Area: text(p.Area) });
     if (!city) {
       wait(`not a city Feta knows (${cityName || "empty"})`, name);
       continue;
