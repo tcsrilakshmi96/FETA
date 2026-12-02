@@ -127,6 +127,12 @@ export default function Ask() {
             {m.role === "assistant" && m.reply?.outfit && <OutfitCard outfit={m.reply.outfit} brands={m.reply.brands ?? []} />}
             {/* One card per trip: the latest one, after an edit. */}
             {m.role === "assistant" && m.tripId && lastTripCard.get(m.tripId) === m.id && <TripCard key={`${m.tripId}-${m.id}`} id={m.tripId} home={origin?.city ?? null} onStop={setDetail} />}
+            {/* A new trip is planned in Plan a trip (founder, 1 Dec 2026). */}
+            {m.role === "assistant" && m.reply?.planTrip && (
+              <button type="button" className="btn-primary" style={{ marginTop: 10 }} onClick={() => router.push(`/trip/new?q=${encodeURIComponent(m.reply!.planTrip!.place)}`)}>
+                Plan it in Plan a trip ›
+              </button>
+            )}
             {m.role === "assistant" && m.reply && m.reply.picks.length > 0 && (
               <>
                 <div className={styles.minis}>

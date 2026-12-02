@@ -72,6 +72,9 @@ export type AskReply = {
   weekend?: { text: string } | null; // offered for their weekend plan; their tap adds it
   itinerary?: Itinerary | null; // a full day (or up to 3), stop by stop
   tripId?: string | null; // a trip planner card (route, getting around, stays, days)
+  // A new trip is planned in Plan a trip, not in chat (founder, 1 Dec 2026:
+  // "ask feta become a general all purpose ai chat bot"): the place, for its button.
+  planTrip?: { place: string } | null;
   // What to wear (founder, 20 Nov 2026: Ask Feta "should ideally" give style
   // suggestions): an outfit from their styles, drawn on the phone, with a few
   // brands for the look in their country.
@@ -349,9 +352,15 @@ Write only plain words in "reply": never tags, code or tool calls; to look somet
   }
 
   // A route becomes a trip card; edits change the trip already being planned.
+  // A new trip goes to Plan a trip instead, with the place filled in.
   let tripId: string | null = null;
+  let planTrip: { place: string } | null = null;
   const route = parsed.why ? null : parsed.route?.cities?.length ? cleanRoute(parsed.route) : null;
-  if (route && route.cities.length > 0) {
+  if (route && route.cities.length > 0 && !currentTrip) {
+    const place = (route.title.replace(/^\d+ nights? in /, "") || route.cities[0].name).slice(0, 60);
+    planTrip = { place };
+    reply = `Let's plan ${place} in Plan a trip: where to stay, getting there and your days, all in one place.`;
+  } else if (route && route.cities.length > 0) {
     // An edit keeps the area they chose to stay in for a place still on it.
     for (const c of route.cities) c.base ||= currentTrip?.cities.find((x) => x.name.toLowerCase() === c.name.toLowerCase())?.base ?? null;
     const fields = { ...route, home_currency: homeCity?.currency ?? null, transport: null, stays: {}, days: {}, updated_at: new Date().toISOString() };
@@ -382,8 +391,8 @@ Write only plain words in "reply": never tags, code or tool calls; to look somet
   // The header shows the saved trip when there is one, so it matches the card.
   const shownTrip = tripId ? (route ?? currentTrip) : null;
   const header = shownTrip ? tripHeader(shownTrip) : tripLabel;
-  const plan = parsed.why || tripId ? null : (parsed.itinerary ?? null);
-  let searches = parsed.why || plan || tripId ? [] : asked;
+  const plan = parsed.why || tripId || planTrip ? null : (parsed.itinerary ?? null);
+  let searches = parsed.why || plan || tripId || planTrip ? [] : asked;
   // A search of a whole country finds one point on the map: ask for a city.
   const country = searches.find((x) => isCountryName(x.place ?? ""));
   if (country) {
@@ -547,7 +556,7 @@ Write only plain words in "reply": never tags, code or tool calls; to look somet
     },
   ]);
 
-  return Response.json({ reply, picks, added, ...(noted.length ? { noted } : {}), ...(todayOnly ? { today: true } : {}), trip: header, weekend, itinerary, tripId, ...(outfit ? { outfit, brands } : {}), ...(notice ? { notice } : {}), ...(options.length && !searches.length && !tripId ? { options } : {}) } satisfies AskReply);
+  return Response.json({ reply, picks, added, ...(noted.length ? { noted } : {}), ...(todayOnly ? { today: true } : {}), trip: header, weekend, itinerary, tripId, ...(planTrip ? { planTrip } : {}), ...(outfit ? { outfit, brands } : {}), ...(notice ? { notice } : {}), ...(options.length && !searches.length && !tripId ? { options } : {}) } satisfies AskReply);
 }
 
 // The day and time asked for, in the city's own time: a time with no day
