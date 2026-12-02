@@ -101,7 +101,14 @@ export async function POST(request: Request) {
     const max = Math.max(min, Math.round(asked.max));
     const budget = `${min}-${max}`;
     const found = await withCosts(db, "trip_stays", () => Promise.all(trip.cities.map((c) => findStays(c, { min, max, currency: cur }, trip.who).catch(() => [] as Stay[]))));
-    const stays = Object.fromEntries(found.map((list, i) => [String(i), { shown: list.map((s) => s.placeId), chosen: null }]));
+    // A stay already chosen stays chosen while it's still among those found
+    // (opening this step again, or changing another place's area, searches again).
+    const stays = Object.fromEntries(
+      found.map((list, i) => {
+        const was = trip.stays?.[String(i)]?.chosen ?? null;
+        return [String(i), { shown: list.map((s) => s.placeId), chosen: was && list.some((s) => s.placeId === was) ? was : null }];
+      }),
+    );
     await save({ hotel_budget: budget, stays });
     return Response.json({ stays: found, budget });
   }
