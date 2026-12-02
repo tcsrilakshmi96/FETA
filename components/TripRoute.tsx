@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { TRIP_STEPS, TripProgress } from "@/components/TripStart";
-import { TripChat } from "@/components/TripSteps";
+import { TripProgress } from "@/components/TripStart";
+import { TripChat, TripTop } from "@/components/TripSteps";
 import { loadTrip, tripAction, type Trip } from "@/lib/trip-client";
 import setup from "./Setup.module.css";
 import styles from "./TripStart.module.css";
@@ -58,9 +58,7 @@ export default function TripRoute({ id }: { id: string }) {
         <button type="button" onClick={() => router.push("/trip/new")}>
           ‹ Start again
         </button>
-        <span>
-          Plan a trip · 3 of {TRIP_STEPS}
-        </span>
+        <TripTop at={3} />
       </div>
       <TripProgress at={3} />
       <span className={setup.kick}>Your route · {place}</span>

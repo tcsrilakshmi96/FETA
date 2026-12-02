@@ -20,6 +20,7 @@ type Body = {
   kids?: number;
   with?: "partner" | "friends" | "family" | null;
   budget?: { per?: "night" | "trip"; min?: number; max?: number };
+  into?: string[]; // what they're into on this trip
   home?: string | null; // their city id, for the currency and their taste's words
 };
 
@@ -80,6 +81,7 @@ export async function POST(request: Request) {
     people: adults + kids,
     budget: per === "trip" ? `${money(lo)}–${money(hi)} per person for the whole trip` : `${money(lo)}–${money(hi)} a night`,
     likes,
+    into: (Array.isArray(body.into) ? body.into : []).filter((x) => typeof x === "string").slice(0, 8).map((x) => x.slice(0, 30)),
   };
   const route = await withCosts(db, "trip_route", () => (askIs({ key: [place, nights, start], label: "trip route" }), routeFor(ask))).catch((error) => {
     console.error(error);

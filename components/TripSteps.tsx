@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import PickPhoto from "@/components/PickPhoto";
 import { TRIP_STEPS, TripProgress } from "@/components/TripStart";
+import { useToast } from "@/components/Toast";
 import WaitFun from "@/components/WaitFun";
 import { loadCity, type City } from "@/lib/cities";
 import { livePlace } from "@/lib/my-places";
@@ -23,6 +24,7 @@ const hours = (m: number) => (m < 60 ? `${m} min` : `about ${Math.floor(m / 60)}
 
 export default function TripSteps({ id, step, onStop }: { id: string; step: TripStep; onStop: (p: Pick) => void }) {
   const router = useRouter();
+  const toast = useToast();
   const [trip, setTrip] = useState<Trip | null>(null);
   const [city, setCity] = useState(0);
   const [stays, setStays] = useState<Stay[][] | null>(null);
@@ -109,9 +111,7 @@ export default function TripSteps({ id, step, onStop }: { id: string; step: Trip
         <button type="button" onClick={() => router.push(`/trip/${id}?step=${back}`)}>
           ‹ Back
         </button>
-        <span>
-          Plan a trip · {at} of {TRIP_STEPS}
-        </span>
+        <TripTop at={at} />
       </div>
       <TripProgress at={at} />
       <span className={setup.kick}>{kick}</span>
@@ -255,18 +255,27 @@ export default function TripSteps({ id, step, onStop }: { id: string; step: Trip
   // chat at the bottom changes anything (founder, 1 Dec 2026).
   const saved = trip.days?.[String(city)] ?? [];
   const planned = saved.length;
-  const next = Math.min(c.nights, planned + 3);
   const shown = saved.find((d) => d.date === dayAt) ?? saved[0];
+  // Every day of this place in one go, 3 at a time behind the scenes
+  // (founder, 2 Dec 2026: 4 nights in Gulmarg showed only 3 days).
   async function plan() {
     setBusy("days");
     setNotice("");
-    const r = await tripAction<DaysReply>({ id, action: "days", index: city, fromDay: planned, hotel: null });
-    if (r?.itinerary) {
+    let from = planned;
+    let first = "";
+    while (from < c.nights) {
+      const r = await tripAction<DaysReply>({ id, action: "days", index: city, fromDay: from, hotel: null });
+      if (!r?.itinerary) {
+        setNotice(r?.notice ?? "Couldn't plan those days just now. Try again.");
+        break;
+      }
       learn(r.itinerary.days.flatMap((d) => d.stops.map((x) => x.pick)));
-      const t = await loadTrip(id);
-      if (t) setTrip(t);
-      setDayAt(r.itinerary.days[0]?.date ?? "");
-    } else setNotice(r?.notice ?? "Couldn't plan those days just now. Try again.");
+      first ||= r.itinerary.days[0]?.date ?? "";
+      from += Math.max(1, r.itinerary.days.length);
+    }
+    const t = await loadTrip(id);
+    if (t) setTrip(t);
+    if (first) setDayAt(first);
     setBusy("");
   }
   async function edit(op: "remove" | "swap" | "add", stop?: number, wish?: string) {
@@ -348,11 +357,13 @@ export default function TripSteps({ id, step, onStop }: { id: string; step: Trip
         </div>
       )}
       {busy === "days" ? (
-        <WaitFun kind="plan" compact game />
+        <div style={{ marginTop: 24 }}>
+          <WaitFun kind="plan" compact game />
+        </div>
       ) : (
         planned < c.nights && (
           <button type="button" className={styles.addStop} style={{ marginTop: 12 }} onClick={plan}>
-            {planned === 0 ? `Plan my days in ${c.name}` : `Plan days ${planned + 1}–${next} in ${c.name}`}
+            {planned === 0 ? `Plan my ${c.nights} days in ${c.name}` : `Plan days ${planned + 1}–${c.nights} in ${c.name}`}
           </button>
         )
       )}
@@ -365,10 +376,32 @@ export default function TripSteps({ id, step, onStop }: { id: string; step: Trip
           setTrip(t);
         }}
       />
-      <button type="button" className="btn-primary" onClick={() => go("done")}>
+      {/* Everything is kept as they go; this says so and goes to Saved (founder, 2 Dec 2026: it did nothing). */}
+      <button
+        type="button"
+        className="btn-primary"
+        onClick={() => {
+          toast("Trip saved. It's in Saved, under your trips.");
+          router.push("/lists");
+        }}
+      >
         Save my trip
       </button>
     </main>
+  );
+}
+
+// "Plan a trip · 4 of 6" and a way out to Home at every step (founder, 2 Dec
+// 2026: "how do i go back to home"); the trip is kept as they go.
+export function TripTop({ at }: { at: number }) {
+  const router = useRouter();
+  return (
+    <span className={styles.topRight}>
+      Plan a trip · {at} of {TRIP_STEPS}
+      <button type="button" aria-label="Leave to Home (your trip is kept in Saved)" onClick={() => router.push("/home")}>
+        ✕
+      </button>
+    </span>
   );
 }
 

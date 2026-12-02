@@ -513,3 +513,18 @@
 .stop small:first-child {
   margin-top: 0;
 }
+
+/* "Plan a trip · 3 of 6 ✕": the ✕ goes to Home at any step. */
+.topRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.topRight button {
+  min-width: 36px;
+  min-height: 36px;
+  border-radius: 50%;
+  font-size: 15px;
+  color: rgba(var(--inkRGB), 0.7);
+}

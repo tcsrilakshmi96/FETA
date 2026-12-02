@@ -43,12 +43,14 @@ export type TripAsk = {
   people: number;
   budget: string; // in their words, e.g. "₹2,000–₹6,000 a night"
   likes: string; // what Feta knows they like, in Feta's words
+  into: string[]; // what they're into on this trip ("Beaches", "Food and cafés")
 };
 
 // The route: the places to stay, in order, with nights adding up to the
 // trip, a two-line story each and the areas to stay in. About ₹2–4.
 export async function routeFor(ask: TripAsk) {
   if (FAKE) {
+    if (ask.area) return cleanRoute({ title: ask.place, start: ask.start, who: ask.who, cities: [{ name: ask.place, country: ask.country, nights: ask.nights, story: "Made-up stop for testing.", focus: ask.into.join(", ").toLowerCase() || "beaches and cafés", areas: [], base: ask.area }] });
     const first = Math.ceil(ask.nights / 2);
     return cleanRoute({ title: ask.place, start: ask.start, who: ask.who, cities: [{ name: ask.place, country: ask.country, nights: first, story: "Made-up stop for testing.", focus: "beaches and cafés", areas: [], base: ask.area }, ...(ask.nights > 1 ? [{ name: "Gokarna", country: ask.country, nights: ask.nights - first, story: "Made-up second stop.", focus: "quiet beaches", areas: [] }] : [])] });
   }
@@ -58,16 +60,25 @@ export async function routeFor(ask: TripAsk) {
         role: "system",
         content: `You plan trips for Feta, a going-out app. Reply with only JSON:
 {"title": the place, e.g. "Goa" or "Japan", "cities": [{"name", "country", "nights": a number, "story": two short sentences, 30 words at most, on why it's worth it for them, tied to what they like and the season (never invent who they're with or a taste they didn't give), "focus": 3 to 6 words, "areas": where to stay there when it matters, 2 to 4 [{"name", "why": under 8 words}], best fit first, else [] for a small town}]}
-Rules: the nights add up to exactly ${ask.nights}. A city or a small region is one stop unless it clearly splits (Goa → North Goa and South Goa for 4 nights or more). A country or a big region gets a sensible route of 2 to 5 stops in travel order. Never choose a destination they didn't name.`,
+Rules: the nights add up to exactly ${ask.nights}.${ask.area ? ` They chose to stay in ${ask.area}: plan exactly one stop for all ${ask.nights} nights, the town or city ${ask.area} is in or ${ask.area} itself if it is a town (day trips from it are fine in the story).` : ""} A city or a small region is one stop unless it clearly splits (Goa → North Goa and South Goa for 4 nights or more). A country or a big region gets a sensible route of 2 to 5 stops in travel order. Never choose a destination they didn't name.`,
       },
       {
         role: "user",
-        content: `Plan ${ask.nights} nights in ${ask.place}${ask.country ? `, ${ask.country}` : ""}${ask.start ? ` from ${ask.start}` : " (dates flexible)"}, for ${ask.people} ${ask.people === 1 ? "person" : "people"} (${ask.who}).${ask.area ? ` They'd like to stay in ${ask.area}.` : ""} Budget: ${ask.budget}.${ask.likes ? ` They like: ${ask.likes}.` : ""}`,
+        content: `Plan ${ask.nights} nights in ${ask.place}${ask.country ? `, ${ask.country}` : ""}${ask.start ? ` from ${ask.start}` : " (dates flexible)"}, for ${ask.people} ${ask.people === 1 ? "person" : "people"} (${ask.who}).${ask.area ? ` They'd like to stay in ${ask.area}.` : ""} Budget: ${ask.budget}.${ask.into.length ? ` On this trip they're into: ${ask.into.join(", ")}; the route, the stories and each stop's "focus" follow that.` : ""}${ask.likes ? ` They like: ${ask.likes}.` : ""}`,
       },
     ],
     2000,
   );
   const route = cleanRoute({ ...reply, start: ask.start, who: ask.who });
+  // One area chosen is one stop there, for every night (founder, 2 Dec 2026:
+  // "i had chosen 1 area, but it has suggested 2 areas").
+  if (ask.area && route.cities.length > 1) {
+    const words = placeWords(ask.area);
+    const keep = route.cities.find((c) => placeWords(c.name).some((w) => words.includes(w))) ?? route.cities[0];
+    route.cities = [{ ...keep, nights: ask.nights }];
+  }
+  // What they're into steers each day's things to do.
+  if (ask.into.length) route.cities = route.cities.map((c) => ({ ...c, focus: c.focus || ask.into.join(", ").toLowerCase().slice(0, 80) }));
   // A story ends at a full sentence, never cut off mid-word (Goa, 2 Dec 2026).
   route.cities = route.cities.map((c) => ({ ...c, story: wholeSentences(c.story, 220) }));
   // The area they chose is where they stay, in the stop it belongs to: by

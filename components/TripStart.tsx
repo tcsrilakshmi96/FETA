@@ -15,7 +15,11 @@ import styles from "./TripStart.module.css";
 // whole trip per person. "Plan my trip" plans the route (Venice) and opens it.
 type Place = { name: string; country: string; cityId?: string };
 type Area = { name: string; why: string };
+type Region = { name: string; kind: "country" | "region"; countryName: string };
 const WEEK = ["M", "T", "W", "T", "F", "S", "S"];
+// What the trip is for (founder, 2 Dec 2026: "it should ask for interests, so
+// that it can plan the trip accordingly"); shapes the route and every day.
+const INTERESTS = ["Beaches", "Food and cafés", "Culture and history", "Nature and views", "Adventure", "Nightlife", "Shopping", "Slow and easy"];
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export const TRIP_STEPS = 6;
 
@@ -35,6 +39,7 @@ export default function TripStart() {
   const [step, setStep] = useState<1 | 2>(1);
   const [q, setQ] = useState("");
   const [found, setFound] = useState<City[]>([]);
+  const [regions, setRegions] = useState<Region[]>([]);
   const [place, setPlace] = useState<Place | null>(null);
   const [areas, setAreas] = useState<Area[] | null>(null);
   const [area, setArea] = useState<string | null>(null);
@@ -52,6 +57,7 @@ export default function TripStart() {
   const [going, setGoing] = useState<"partner" | "friends" | "family">("partner");
   const [per, setPer] = useState<"night" | "trip">("night");
   const [budget, setBudget] = useState<[number, number] | null>(null);
+  const [into, setInto] = useState<string[]>([]);
   const [planning, setPlanning] = useState(false);
   const [error, setError] = useState("");
 
@@ -76,16 +82,25 @@ export default function TripStart() {
   useEffect(() => {
     if (place || q.trim().length < 2) return;
     let live = true;
-    const t = window.setTimeout(() => findCities(q).then((c) => live && setFound(c.slice(0, 4))), 200);
+    const t = window.setTimeout(async () => {
+      // Countries and regions too ("Kashmir", "Japan"), founder 2 Dec 2026.
+      const r = await fetch(`/api/cities?trip=1&q=${encodeURIComponent(q.trim())}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+      if (!live || !r) return;
+      setFound((r.cities ?? []).slice(0, 4));
+      setRegions((r.areas ?? []).sort((a: Region, b: Region) => Number(b.countryName === home?.countryName) - Number(a.countryName === home?.countryName)).slice(0, 3));
+    }, 150);
     return () => {
       live = false;
       window.clearTimeout(t);
     };
-  }, [q, place]);
+  }, [q, place, home]);
 
   const currency = home?.currency ?? "INR";
   const range = stayRange(currency);
-  const scale = per === "night" ? { max: range.max * 5, step: range.step } : { max: range.max * 50, step: range.step * 10 };
+  // Up to about ₹60,000 a night or ₹5,00,000 a person for the trip, in their
+  // own currency (founder, 2 Dec 2026: "why is the per night budget
+  // restricted to 15k"); the top of the slider means "and more".
+  const scale = per === "night" ? { max: range.max * 20, step: range.step } : { max: range.max * 170, step: range.step * 10 };
   const shownBudget: [number, number] = budget ?? (per === "night" ? [range.min * 2, range.max * 2] : [range.max * 7, range.max * 17]);
   const money = (n: number) => new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 0 }).format(n);
   const nights = flexible ? flexNights : from && to ? Math.round((new Date(to).getTime() - new Date(from).getTime()) / 86400000) : 0;
@@ -125,6 +140,7 @@ export default function TripStart() {
       kids,
       with: adults > 1 && kids === 0 ? going : null,
       budget: { per, min: shownBudget[0], max: shownBudget[1] },
+      into,
       home: home?.id,
     });
     if (r?.id) return router.push(`/trip/${r.id}?step=route`);
@@ -171,17 +187,25 @@ export default function TripStart() {
         </div>
         {!place && q.trim().length >= 2 && (
           <div className={styles.drop}>
+            {regions.map((r) => (
+              <button key={`${r.kind}${r.name}`} type="button" onClick={() => choose({ name: r.name, country: r.kind === "country" ? "" : r.countryName })}>
+                <b>{r.name}</b>
+                <small>{r.kind === "country" ? "Country" : `Region · ${r.countryName}`}</small>
+              </button>
+            ))}
             {found.map((c) => (
               <button key={c.id} type="button" onClick={() => choose({ name: c.name, country: c.countryName, cityId: c.id })}>
                 <b>{c.name}</b>
                 <small>{[c.region, c.countryName].filter(Boolean).join(", ")}</small>
               </button>
             ))}
-            {/* A country or a region ("Japan", "Kerala") isn't a city on the list. */}
-            <button type="button" onClick={() => choose({ name: q.trim(), country: "" })}>
-              <b>{q.trim()}</b>
-              <small>A country or a region</small>
-            </button>
+            {/* Anything else they typed, as it is. */}
+            {!regions.some((r) => r.name.toLowerCase() === q.trim().toLowerCase()) && !found.some((c) => c.name.toLowerCase() === q.trim().toLowerCase()) && (
+              <button type="button" onClick={() => choose({ name: q.trim(), country: "" })}>
+                <b>{q.trim()}</b>
+                <small>Somewhere else</small>
+              </button>
+            )}
           </div>
         )}
         {place && (
@@ -238,7 +262,12 @@ export default function TripStart() {
         <button type="button" onClick={() => setStep(1)}>
           ‹ Back
         </button>
-        <span>Plan a trip · 2 of {TRIP_STEPS}</span>
+        <span className={styles.topRight}>
+          Plan a trip · 2 of {TRIP_STEPS}
+          <button type="button" aria-label="Leave to Home" onClick={() => router.push("/home")}>
+            ✕
+          </button>
+        </span>
       </div>
       <TripProgress at={2} />
       <span className={setup.kick}>
@@ -351,6 +380,15 @@ export default function TripStart() {
         </div>
       )}
 
+      <p className={setup.label}>What are you into on this trip?</p>
+      <div className={`${setup.chips} ${setup.small}`}>
+        {INTERESTS.map((x) => (
+          <button key={x} type="button" className={into.includes(x) ? setup.on : ""} aria-pressed={into.includes(x)} onClick={() => setInto(into.includes(x) ? into.filter((y) => y !== x) : [...into, x])}>
+            {x}
+          </button>
+        ))}
+      </div>
+
       <p className={setup.label}>Budget</p>
       <div className={setup.chips}>
         <button type="button" className={per === "night" ? setup.on : ""} onClick={() => (setPer("night"), setBudget(null))}>
@@ -365,7 +403,8 @@ export default function TripStart() {
         <input type="range" min={0} max={scale.max} step={scale.step} value={shownBudget[1]} onChange={(e) => setBudget([shownBudget[0], Math.max(Number(e.target.value), shownBudget[0] + scale.step)])} aria-label="Up to" />
       </div>
       <p className={setup.hint}>
-        {money(shownBudget[0])} – {money(shownBudget[1])} {per === "night" ? "a night" : "per person, for the whole trip"}
+        {money(shownBudget[0])} – {money(shownBudget[1])}
+        {shownBudget[1] >= scale.max ? "+" : ""} {per === "night" ? "a night" : "per person, for the whole trip"}
       </p>
       {error && (
         <p className={setup.hint} style={{ color: "var(--roseText)" }}>
