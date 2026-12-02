@@ -82,7 +82,13 @@ Rules: the nights add up to exactly ${ask.nights}.${ask.areas.length > 1 ? ` The
   // Several areas ticked are exactly the stops: any other stop is dropped and
   // a missing one added, the nights still adding up (founder, 2 Dec 2026).
   if (ask.areas.length > 1) {
-    const kept = ask.areas.map((a) => route.cities.find((c) => placeWords(c.name).some((w) => placeWords(a).includes(w))) ?? { ...cleanRoute({ cities: [{ name: a, country: ask.country, nights: 1, story: "", focus: "" }] }).cities[0] });
+    // Each stop serves one ticked area: its own name first, then shared
+    // place words ("North Goa" and "South Goa" both read as "goa", so the
+    // same stop must never stand for both).
+    const used = new Set<(typeof route.cities)[number]>();
+    const claim = (c: (typeof route.cities)[number] | undefined) => (c && used.add(c), c);
+    const exact = ask.areas.map((a) => claim(route.cities.find((c) => !used.has(c) && c.name.trim().toLowerCase() === a.trim().toLowerCase())));
+    const kept = ask.areas.map((a, i) => exact[i] ?? claim(route.cities.find((c) => !used.has(c) && placeWords(c.name).some((w) => placeWords(a).includes(w)))) ?? { ...cleanRoute({ cities: [{ name: a, country: ask.country, nights: 1, story: "", focus: "" }] }).cities[0] });
     const order = route.cities.map((c) => kept.indexOf(c)).filter((i) => i >= 0);
     const ordered = [...order.map((i) => kept[i]), ...kept.filter((_, i) => !order.includes(i))];
     const total = ordered.reduce((n, c) => n + c.nights, 0);
