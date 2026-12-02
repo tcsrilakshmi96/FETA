@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { TRIP_STEPS, TripProgress } from "@/components/TripStart";
+import { TripChat } from "@/components/TripSteps";
 import { loadTrip, tripAction, type Trip } from "@/lib/trip-client";
 import setup from "./Setup.module.css";
 import styles from "./TripStart.module.css";
@@ -130,6 +131,13 @@ export default function TripRoute({ id }: { id: string }) {
         </button>
       )}
       <div className={setup.grow} />
+      <TripChat
+        id={id}
+        onChange={(t) => {
+          setTrip(t);
+          setCities(t.cities);
+        }}
+      />
       <button type="button" className="btn-primary" disabled={saving || cities.length === 0} onClick={save}>
         {saving ? "Saving…" : "Looks good"}
       </button>

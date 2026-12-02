@@ -2,15 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import ItineraryView from "@/components/ItineraryView";
 import PickPhoto from "@/components/PickPhoto";
-import { SavedDayRow } from "@/components/TripCard";
 import { TRIP_STEPS, TripProgress } from "@/components/TripStart";
 import WaitFun from "@/components/WaitFun";
 import { loadCity, type City } from "@/lib/cities";
+import { livePlace } from "@/lib/my-places";
 import { formatMoney, type Currency } from "@/lib/currency";
 import type { Pick } from "@/lib/picks-client";
-import type { Itinerary } from "@/lib/server/itinerary";
 import { loadTrip, tripAction, type DaysReply, type Stay, type Trip, type TripTransport } from "@/lib/trip-client";
 import setup from "./Setup.module.css";
 import styles from "./TripStart.module.css";
@@ -29,8 +27,14 @@ export default function TripSteps({ id, step, onStop }: { id: string; step: Trip
   const [city, setCity] = useState(0);
   const [stays, setStays] = useState<Stay[][] | null>(null);
   const [transport, setTransport] = useState<TripTransport | null>(null);
-  const [days, setDays] = useState<Record<number, Itinerary[]>>({});
   const [busy, setBusy] = useState("");
+  const [dayAt, setDayAt] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [addWish, setAddWish] = useState("");
+  // What each stop on the trip is, from the plans made here, else read live
+  // (name and area, about ₹1.7 each) for the day on screen.
+  const [places, setPlaces] = useState<Record<string, { name: string; area?: string; pick?: Pick }>>({});
+  const learn = (picks: Pick[]) => setPlaces((m) => ({ ...m, ...Object.fromEntries(picks.map((p) => [p.placeId, { name: p.name, area: p.area, pick: p }])) }));
   const [notice, setNotice] = useState("");
   const [home, setHome] = useState<City | null>(null);
   const [read, setRead] = useState(false); // the phone's city has been read (it may be none)
@@ -72,6 +76,20 @@ export default function TripSteps({ id, step, onStop }: { id: string; step: Trip
       live = false;
     };
   }, [step, trip, transport, id, home, read]);
+
+  // Names for the day on screen that weren't planned on this visit.
+  const onScreen = step === "days" && trip ? ((trip.days?.[String(city)] ?? []).find((d) => d.date === dayAt) ?? (trip.days?.[String(city)] ?? [])[0]) : undefined;
+  const missing = (onScreen?.stops ?? []).map((st) => st.placeId).filter((pid) => !places[pid]).join(",");
+  useEffect(() => {
+    if (!missing) return;
+    let live = true;
+    Promise.all(missing.split(",").map((pid) => livePlace(pid).then((p) => (p ? ([pid, { name: p.name, area: p.area }] as const) : null)))).then((found) => {
+      if (live) setPlaces((m) => ({ ...m, ...Object.fromEntries(found.filter((x): x is NonNullable<typeof x> => !!x)) }));
+    });
+    return () => {
+      live = false;
+    };
+  }, [missing]);
 
   if (!trip)
     return (
@@ -232,50 +250,172 @@ export default function TripSteps({ id, step, onStop }: { id: string; step: Trip
       </main>
     );
 
-  // The days, one place at a time, 3 days per tap, near the stay they chose.
+  // The days, one place at a time and one day at a time, near the stay they
+  // chose: each stop can be swapped or removed, and something added; the
+  // chat at the bottom changes anything (founder, 1 Dec 2026).
   const saved = trip.days?.[String(city)] ?? [];
-  const fresh = new Set((days[city] ?? []).flatMap((it) => it.days.map((d) => d.date)));
   const planned = saved.length;
   const next = Math.min(c.nights, planned + 3);
+  const shown = saved.find((d) => d.date === dayAt) ?? saved[0];
   async function plan() {
     setBusy("days");
     setNotice("");
     const r = await tripAction<DaysReply>({ id, action: "days", index: city, fromDay: planned, hotel: null });
     if (r?.itinerary) {
-      setDays({ ...days, [city]: [...(days[city] ?? []), r.itinerary] });
+      learn(r.itinerary.days.flatMap((d) => d.stops.map((x) => x.pick)));
       const t = await loadTrip(id);
       if (t) setTrip(t);
+      setDayAt(r.itinerary.days[0]?.date ?? "");
     } else setNotice(r?.notice ?? "Couldn't plan those days just now. Try again.");
+    setBusy("");
+  }
+  async function edit(op: "remove" | "swap" | "add", stop?: number, wish?: string) {
+    if (!shown) return;
+    setBusy(`${op}${stop ?? ""}`);
+    setNotice("");
+    const r = await tripAction<{ days: Trip["days"]; pick?: Pick; notice?: string }>({ id, action: "edit", index: city, date: shown.date, op, stop, wish });
+    if (r?.pick) learn([r.pick]);
+    if (r?.days) setTrip({ ...trip!, days: r.days });
+    if (r?.notice) setNotice(r.notice);
     setBusy("");
   }
   return (
     <main className={setup.screen}>
-      {head(`Your days · ${place}`, <>Day by <strong>day</strong></>)}
+      {head(`Your days · ${place}`, <>{shown ? <>{shown.label} · <strong>{c.base ?? c.name}</strong></> : <>Day by <strong>day</strong></>}</>)}
       {cityTabs}
-      <div className={styles.day}>
-        {saved
-          .filter((d) => !fresh.has(d.date))
-          .map((d) => (
-            <SavedDayRow key={d.date} city={c.name} day={d} />
+      {saved.length > 0 && (
+        <div className={`${setup.chips} ${setup.small}`} style={{ marginTop: 10 }}>
+          {saved.map((d) => (
+            <button key={d.date} type="button" className={d.date === shown?.date ? setup.on : ""} onClick={() => setDayAt(d.date)}>
+              {new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric" }).format(new Date(`${d.date}T12:00:00Z`))}
+            </button>
           ))}
-        {(days[city] ?? []).map((it, k) => (
-          <ItineraryView key={k} itinerary={it} onStop={onStop} />
-        ))}
-      </div>
+        </div>
+      )}
+      {shown && (
+        <div className={styles.day}>
+          {shown.stops.map((st, k) => {
+            const p = places[st.placeId];
+            return (
+              <div key={`${st.placeId}${k}`} className={styles.stop}>
+                <span className={styles.at}>{st.time}</span>
+                <span className={styles.stayPic} style={{ width: 56, height: 56 }}>
+                  {p?.pick?.photo && <PickPhoto photo={p.pick.photo} />}
+                </span>
+                <div>
+                  <small>{st.slot}</small>
+                  {p?.pick ? (
+                    <button type="button" className={styles.stopName} onClick={() => onStop(p.pick!)}>
+                      {p.name}
+                    </button>
+                  ) : (
+                    <b>{p?.name ?? "…"}</b>
+                  )}
+                  {p?.area && <small>{p.area}</small>}
+                  <span className={styles.stopActs}>
+                    <button type="button" disabled={!!busy} onClick={() => edit("swap", k)}>
+                      {busy === `swap${k}` ? "Finding…" : "Swap"}
+                    </button>
+                    <button type="button" disabled={!!busy} aria-label={`Remove ${p?.name ?? "this stop"}`} onClick={() => edit("remove", k)}>
+                      ✕ Remove
+                    </button>
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+          {adding ? (
+            <form
+              className={styles.chatBar}
+              onSubmit={(e) => {
+                e.preventDefault();
+                const wish = addWish.trim();
+                setAdding(false);
+                setAddWish("");
+                edit("add", undefined, wish || undefined);
+              }}
+            >
+              <input id="trip-add" value={addWish} onChange={(e) => setAddWish(e.target.value)} placeholder="What? e.g. a sunset spot, gelato" aria-label="What to add" autoFocus maxLength={80} />
+              <button type="submit" aria-label="Add">
+                ＋
+              </button>
+            </form>
+          ) : (
+            <button type="button" className={styles.addStop} disabled={!!busy} onClick={() => setAdding(true)}>
+              {busy === "add" ? "Finding something…" : "＋ Add something to this day"}
+            </button>
+          )}
+        </div>
+      )}
       {busy === "days" ? (
         <WaitFun kind="plan" compact game />
       ) : (
         planned < c.nights && (
-          <button type="button" className={styles.addStop} onClick={plan}>
+          <button type="button" className={styles.addStop} style={{ marginTop: 12 }} onClick={plan}>
             {planned === 0 ? `Plan my days in ${c.name}` : `Plan days ${planned + 1}–${next} in ${c.name}`}
           </button>
         )
       )}
       {notice && <p className={setup.hint}>{notice}</p>}
       <div className={setup.grow} />
-      <button type="button" className="btn-primary" style={{ marginTop: 16 }} onClick={() => go("done")}>
+      <TripChat
+        id={id}
+        onChange={(t, found) => {
+          learn(found);
+          setTrip(t);
+        }}
+      />
+      <button type="button" className="btn-primary" onClick={() => go("done")}>
         Save my trip
       </button>
     </main>
+  );
+}
+
+// The chat inside the trip, like Mindtrip (founder, 1 Dec 2026): what they
+// type changes the plan on screen, and Feta says what it changed. This
+// trip only; Ask Feta is separate. About ₹2 a message.
+export function TripChat({ id, onChange }: { id: string; onChange: (trip: Trip, found: Pick[]) => void }) {
+  const [text, setText] = useState("");
+  const [said, setSaid] = useState("");
+  const [reply, setReply] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function send() {
+    const message = text.trim();
+    if (!message || busy) return;
+    setBusy(true);
+    setSaid(message);
+    setReply("");
+    setText("");
+    const r = await tripAction<{ reply: string; trip?: Trip; found?: Pick[] }>({ id, action: "chat", message });
+    setReply(r?.reply ?? "Couldn't change the trip just now. Try again.");
+    if (r?.trip) onChange(r.trip, r.found ?? []);
+    setBusy(false);
+  }
+  return (
+    <div className={styles.chat}>
+      {said && (
+        <p className={styles.said}>
+          <span>{said}</span>
+        </p>
+      )}
+      {(reply || busy) && (
+        <p className={styles.reply}>
+          <span aria-hidden="true">🧀</span> {busy ? "Changing your trip…" : reply}
+        </p>
+      )}
+      <form
+        className={styles.chatBar}
+        onSubmit={(e) => {
+          e.preventDefault();
+          send();
+        }}
+      >
+        <input id="trip-chat" value={text} onChange={(e) => setText(e.target.value)} placeholder="Change anything: a stop, a day, the hotel…" aria-label="Change anything in this trip" maxLength={400} disabled={busy} />
+        <button type="submit" aria-label="Send" disabled={busy || !text.trim()}>
+          ↑
+        </button>
+      </form>
+    </div>
   );
 }

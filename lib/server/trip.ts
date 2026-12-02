@@ -147,7 +147,7 @@ Route: ${route}.`, 20000);
 
 // A city on the route as a place to search from: Feta's list first, else
 // Google Maps (an island, a small town), placed in its nearest city.
-async function cityPoint(c: TripCity): Promise<{ lat: number; lng: number; city: City } | null> {
+export async function cityPoint(c: TripCity): Promise<{ lat: number; lng: number; city: City } | null> {
   const [match] = searchCities(c.name, 1);
   if (match && match.name.toLowerCase() === c.name.toLowerCase()) return { lat: match.lat, lng: match.lng, city: match };
   const found = await findDestination(`${c.name}, ${c.country}`);

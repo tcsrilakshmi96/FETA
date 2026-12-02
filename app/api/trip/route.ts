@@ -3,6 +3,7 @@ import { limitNoticeHere, overBudget, withCosts } from "@/lib/server/costs";
 import { userDb, userIdFor } from "@/lib/server/taste";
 import { parseRange, stayRange } from "@/lib/stay-budget";
 import { cleanRoute, estimateTransport, tripTitle, findStays, planCityDays, type SavedDay, type Stay, type Trip } from "@/lib/server/trip";
+import { editStop, tripChat } from "@/lib/server/trip-edit";
 
 // Search, AI and photos can take a while; the default cut-off is shorter.
 export const maxDuration = 300; // background work started here (a city's guide posts read, up to 3 min) must finish to be counted (audit, 24 Nov 2026)
@@ -12,7 +13,12 @@ export const maxDuration = 300; // background work started here (a city's guide 
 // for a budget), choose (a hotel), days (day plans for one city).
 type Body = {
   id?: string;
-  action?: "save" | "transport" | "stays" | "choose" | "days" | "base";
+  action?: "save" | "transport" | "stays" | "choose" | "days" | "base" | "edit" | "chat";
+  date?: string; // edit: the day
+  op?: "remove" | "swap" | "add"; // edit: what to do with a stop
+  stop?: number; // edit: which stop on the day
+  wish?: string; // edit: what they'd like instead or added
+  message?: string; // chat: what they asked
   cities?: Trip["cities"];
   budget?: string; // "500-3000" a night, in the trip's currency
   base?: string | null; // the area they'll stay in, for one city
@@ -49,9 +55,32 @@ export async function POST(request: Request) {
     return Response.json({ trip: { ...trip, title, cities: kept, transport: null, stays: {}, days: {} } });
   }
 
-  // Getting around and hotels cost money too: today's limit holds for them
-  // (backend audit, 23 Nov 2026: only day plans were limited).
-  if ((body.action === "transport" || body.action === "stays") && (await overBudget(db))) return Response.json({ error: await limitNoticeHere("ask") }, { status: 429 });
+  // Getting around, hotels and changes to a day cost money too: today's
+  // limit holds for them (backend audit, 23 Nov 2026: only day plans were limited).
+  if ((body.action === "transport" || body.action === "stays" || body.action === "chat" || (body.action === "edit" && body.op !== "remove")) && (await overBudget(db))) return Response.json({ error: await limitNoticeHere("ask") }, { status: 429 });
+
+  // A stop swapped, removed or added on a day (founder, 1 Dec 2026).
+  if (body.action === "edit" && city && /^\d{4}-\d{2}-\d{2}$/.test(body.date ?? "") && ["remove", "swap", "add"].includes(body.op ?? "")) {
+    const wish = typeof body.wish === "string" ? body.wish.trim().slice(0, 80) : undefined;
+    const r = await withCosts(db, "trip_edit", () => editStop(token, trip, { index, date: body.date!, op: body.op!, stop: Number.isInteger(body.stop) ? body.stop : undefined, wish, near: Number.isFinite(body.hotel?.lat) && Number.isFinite(body.hotel?.lng) ? { lat: body.hotel!.lat!, lng: body.hotel!.lng! } : null })).catch((error) => {
+      console.error(error);
+      return null;
+    });
+    if (!r) return Response.json({ notice: "Couldn't change that just now. Try again." }, { status: 502 });
+    if (r.days !== trip.days) await save({ days: r.days });
+    return Response.json(r);
+  }
+
+  // The chat inside the trip, like Mindtrip: what they ask changes the plan.
+  if (body.action === "chat" && typeof body.message === "string" && body.message.trim()) {
+    const r = await withCosts(db, "trip_chat", () => tripChat(token, trip, body.message!.trim())).catch((error) => {
+      console.error(error);
+      return null;
+    });
+    if (!r) return Response.json({ reply: "Couldn't change the trip just now. Try again in a minute." }, { status: 502 });
+    await save({ title: r.trip.title, cities: r.trip.cities, stays: r.trip.stays, transport: r.trip.transport, days: r.trip.days });
+    return Response.json(r);
+  }
 
   if (body.action === "transport") {
     const transport = await withCosts(db, "trip_transport", () => estimateTransport(trip, cityById(body.home ?? null))).catch((error) => {
