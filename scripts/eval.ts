@@ -1007,8 +1007,10 @@ async function main() {
     const [blr] = searchCities("Bengaluru", 1);
     const vegLow: Taste = { answers: { ...EMPTY_ANSWERS, diet: "vegetarian", spend: ["level_1"], distance: "city" } as Answers, lines: [], own: [], yes: [], no: [] };
     const vegMid: Taste = { ...vegLow, answers: { ...vegLow.answers, spend: ["level_2", "level_3"] } as Answers };
+    // Searched for this evening, so the checks don't depend on the hour they run
+    // (2 Dec 2026: at 6 am in Bengaluru an evening-only rooftop was rightly closed).
     const searchFor = (note: string, category: Category = "food_drinks", taste = vegLow) =>
-      curate({ taste, city: blr, origin: { lat: blr.lat, lng: blr.lng }, category, when: "tonight", tweaks: [], note, exclude: new Set(), needsDiet: category === "food_drinks", need: 8, rotation: 0, searches: 1, search: true });
+      curate({ taste, city: blr, origin: { lat: blr.lat, lng: blr.lng }, category, when: "tonight", evening: true, tweaks: [], note, exclude: new Set(), needsDiet: category === "food_drinks", need: 8, rotation: 0, searches: 1, search: true });
     const fork = await searchFor("The Gilded Fork");
     const catchy = await searchFor("coastal catch");
     const catchyDo = await searchFor("Coastal Catch", "experiences");
