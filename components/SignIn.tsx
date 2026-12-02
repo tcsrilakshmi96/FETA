@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/Toast";
@@ -24,7 +24,12 @@ export default function SignIn() {
   const [opening, setOpening] = useState(false);
 
   // Coming back from Google: move on to consent, or explain what went wrong.
+  // Once a visit, never again on a re-render (founder, 2 Dec 2026: the
+  // switch to an existing account fired about 10 times in 4 seconds).
+  const handled = useRef(false);
   useEffect(() => {
+    if (handled.current) return;
+    handled.current = true;
     const google = readGoogleReturn();
     if (google.errorCode === "identity_already_exists") {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- reacting to the address Google sent back

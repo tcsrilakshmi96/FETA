@@ -51,6 +51,9 @@ const fixed = (line: Line) => line.source === "answers" || line.source === "swip
 
 // What Feta knows about you: taste, the people you go out with, trips and
 // your places. Every line can be changed or removed; settings sit below.
+// Switching to an existing Google account starts once per page.
+let switching = false;
+
 export default function You() {
   const router = useRouter();
   const toast = useToast();
@@ -67,7 +70,11 @@ export default function You() {
     // Back from signing in with Google here.
     const google = readGoogleReturn();
     if (google.errorCode === "identity_already_exists") {
-      signInToExistingAccount("/you");
+      // Once, never again on a re-render (2 Dec 2026).
+      if (!switching) {
+        switching = true;
+        signInToExistingAccount("/you");
+      }
       return;
     }
     if (google.error)

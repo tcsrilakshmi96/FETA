@@ -31,6 +31,12 @@ export default function Welcome() {
   // Nothing shows until Feta knows they're new (founder, 25 Nov 2026: the
   // installed app flashed Welcome and "Sign in" on every open before Home).
   const [show, setShow] = useState(false);
+  // Signed in with Google, but no Feta on that account yet (founder, 2 Dec
+  // 2026: a new tester tapped "Already use Feta? Sign in", came back to this
+  // screen and kept signing in): straight to the last card to set up, with
+  // no Sign in to tap again.
+  const [googleNew, setGoogleNew] = useState(false);
+  const [opening, setOpening] = useState(false);
 
   // Returning people skip the setup: straight to their picks, from this
   // phone's copy or, if this phone is already signed in, from their account.
@@ -44,16 +50,25 @@ export default function Welcome() {
       .then(async ({ data }) => {
         if (!data.session) return setShow(true);
         if (await restoreFromAccount()) return router.replace("/home");
-        setShow(true);
         // Back from "Sign in" with a Google account that never set up Feta.
-        if (!data.session.user.is_anonymous) toast("No Feta yet on that Google account. Let's set you up.");
+        if (!data.session.user.is_anonymous) {
+          setGoogleNew(true);
+          setSlide(SLIDES.length - 1);
+        }
+        setShow(true);
       })
       .catch(() => setShow(true));
   }, [router, toast]);
 
+  // One tap opens Google; tapping again while it opens does nothing.
   async function signIn() {
+    if (opening) return;
+    setOpening(true);
     const error = await signInReturning();
-    if (error) toast("Couldn't reach Google. Try again.");
+    if (error) {
+      setOpening(false);
+      toast("Couldn't reach Google. Try again.");
+    }
   }
 
   function go(i: number) {
@@ -117,6 +132,7 @@ export default function Welcome() {
           </h1>
           <p className={styles.sub}>{s.sub}</p>
         </div>
+        {googleNew && <p className={styles.signedIn}>✓ You&apos;re signed in with Google. Tick below and set up your Feta.</p>}
         {last && (
           <button type="button" role="checkbox" aria-checked={isAdult} className={styles.ageRow} onClick={() => setIsAdult(!isAdult)}>
             <span className={`${styles.tick} ${isAdult ? styles.tickOn : ""}`}>{isAdult ? "✓" : ""}</span>
@@ -136,11 +152,19 @@ export default function Welcome() {
           )}
         </div>
         <button type="button" className="btn-primary" disabled={last && !isAdult} onClick={() => (last ? start() : go(slide + 1))}>
-          {last ? "Let's start" : "Next"}
+          {last ? (googleNew ? "Set up my Feta" : "Let's start") : "Next"}
         </button>
-        <button type="button" className={styles.signIn} onClick={signIn}>
-          Already use Feta? <b>Sign in</b>
-        </button>
+        {!googleNew && (
+          <button type="button" className={styles.signIn} onClick={signIn} disabled={opening}>
+            {opening ? (
+              "Opening Google…"
+            ) : (
+              <>
+                Already use Feta? <b>Sign in</b>
+              </>
+            )}
+          </button>
+        )}
       </div>
     </main>
   );

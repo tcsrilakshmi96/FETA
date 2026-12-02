@@ -19,9 +19,12 @@ export default function SaveTaste({ ready, onRestored, places = true }: { ready:
   const [opening, setOpening] = useState(false);
   const restored = useRef(onRestored);
 
-  // Back from Google on Home.
+  // Back from Google on Home, handled once (founder, 2 Dec 2026: sign-in
+  // could fire again and again on re-renders).
+  const handled = useRef(false);
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("google") !== "1") return;
+    if (handled.current || new URLSearchParams(window.location.search).get("google") !== "1") return;
+    handled.current = true;
     const google = readGoogleReturn();
     if (google.errorCode === "identity_already_exists") {
       // That Google account already has Feta: sign in to it (this phone's

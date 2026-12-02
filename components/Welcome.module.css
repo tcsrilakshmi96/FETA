@@ -215,3 +215,11 @@
   letter-spacing: 0.12em;
   line-height: 1.4;
 }
+
+/* Signed in with Google, no Feta yet: said plainly above the 18+ tick. */
+.signedIn {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 500;
+  color: inherit;
+}
