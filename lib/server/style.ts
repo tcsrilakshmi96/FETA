@@ -12,6 +12,8 @@ import { SLOTS, STYLES, lookProblem, orderedPieces, pieceProblem, styleById, too
 // - makeLooks: 3 complete looks for one outing (swapPiece changes one piece).
 // - lookPicture: a realistic picture of one look, about ₹4, when it's shown.
 
+import STYLE_RULES from "@/data/style-rules.json";
+
 const GEMINI = "https://generativelanguage.googleapis.com/v1beta/models";
 
 type Lens = { style_id: string; name: string; definition: string; visible_signals: string; keep_separate: string | null };
@@ -25,13 +27,21 @@ async function lenses(db: SupabaseClient): Promise<Lens[]> {
 // (style_lenses), for the look-maker (founder, 23 Nov 2026: "on what basis
 // is it showing me this?": it knew only the names, so "streetwear" came back
 // as sequins and a maxi skirt).
+// Her style rules from the Styles page in Notion (founder, 2 Dec 2026: "you
+// load these, i'll keep updating this doc also"; `npm run sync-styles`):
+// for each style, how to wear it and what never to do, and rules for every look.
+export function styleRules(): { everyLook: string[]; styles: Record<string, { do: string[]; never: string }> } {
+  return STYLE_RULES as { everyLook: string[]; styles: Record<string, { do: string[]; never: string }> };
+}
+
 export async function styleGuide(db: SupabaseClient, styles: string[]): Promise<string> {
   const all = await lenses(db);
-  return styles
-    .map((id) => all.find((l) => l.style_id === id))
-    .filter((l): l is Lens => !!l)
-    .map((l) => `- ${l.style_id} (${l.name}): ${l.definition} Looks like: ${l.visible_signals}${l.keep_separate ? ` Not to be confused with: ${l.keep_separate}` : ""}`)
-    .join("\n");
+  const rules = styleRules();
+  const lines = styles
+    .map((id) => ({ l: all.find((x) => x.style_id === id), r: rules.styles[id] as { do: string[]; never: string } | undefined }))
+    .filter((x): x is { l: Lens; r: { do: string[]; never: string } | undefined } => !!x.l)
+    .map(({ l, r }) => `- ${l.style_id} (${l.name}): ${l.definition} Looks like: ${l.visible_signals}${l.keep_separate ? ` Not to be confused with: ${l.keep_separate}` : ""}${r?.do.length ? ` How to wear it: ${r.do.join(" ")}` : ""}${r?.never ? ` Never in this style: ${r.never}` : ""}`);
+  return [...lines, ...(rules.everyLook.length ? [`Rules for every look: ${rules.everyLook.join(" ")}`] : [])].join("\n");
 }
 
 async function gemini(sku: Sku, model: string, parts: object[], generationConfig: object, timeoutMs: number) {

@@ -1,0 +1,347 @@
+{
+ "updatedAt": "2026-12-02",
+ "everyLook": [
+  "One hero, one backdrop. Let one element lead and let everything else support it. Maximalist, Sari and Fusion sources all say this.",
+  "Proportion beats pieces. One volume point per look. Loose on top means straight or fitted below, and the reverse. This backs your rule 4.",
+  "Repeat one colour or tone. Keep 2 to 3 related colours and repeat one shade across the look so the eye has a thread to follow.",
+  "Fit first. Shoulder seams, hem breaks and blouse or petticoat fit matter more than price.",
+  "Texture contrast over more print. Pair matte with sheen, structured with fluid. Do not add a second print."
+ ],
+ "styles": {
+  "basics": {
+   "do": [
+    "Make it current by changing one thing: an unexpected denim wash, a scarf tied differently, or a more directional shoe.",
+    "Tuck on purpose. A full tuck reads polished, a half tuck reads relaxed. Either way it shows intent.",
+    "Own three tee fits: fitted, boxy and in between. A white tee works under a blazer or with an ornate skirt."
+   ],
+   "never": "Baggy from head to toe, shapeless faded tees, basics with no shoe or bag doing any work."
+  },
+  "smart-casual": {
+   "do": [
+    "Choose tailored and structured over slouchy: blazer, fitted or structured top, trench, loafers.",
+    "A white tee under a pressed blazer works. Jeans are fine if dark and clean.",
+    "Aim for a suit-like fit that is neither skinny nor oversized (GQ, March 2026)."
+   ],
+   "never": "Gym wear, distressed denim, a full suit, a blazer with flip-flops (your rule 5)."
+  },
+  "streetwear": {
+   "do": [
+    "Three proportion rules: contrast one axis, define a break point, weight the bottom.",
+    "Pick one hero shape. A boxy tee or bomber with straight cargos. Wide jeans with a hip-length hoodie.",
+    "Let hems step visibly: tee a little below the hoodie, jacket a little above. Trousers rest on the sneakers with a soft break. Sleeves stop before the hands.",
+    "A slim crossbody bag adds structure.",
+    "For women, contrast by length, volume or a dark block against a light one. Petite: avoid a hoodie that swallows the hip line."
+   ],
+   "never": "Oversized top and oversized bottom together. Thin fabric in a boxy cut."
+  },
+  "maximalist": {
+   "do": [
+    "One piece leads. Repeat one colour from it in a shoe, bag or earring. Keep one thing simple: the silhouette, the shoes or the hair.",
+    "Mix pattern by scale: a large floral with a micro-check or small stripe.",
+    "Go for texture over more print: embroidery, jacquard, brocade.",
+    "Jewellery in one metal. Volume on top means a narrow leg.",
+    "The 2026 version is small interruptions on a wearable outfit: a brooch, a scarf, a layered chain."
+   ],
+   "never": "Stripes, florals, paisley, beads and a scarf all at once (the look you hated). Two competing hero pieces."
+  },
+  "polished-minimal": {
+   "do": [
+    "Stick to 2 to 3 related neutrals with matching undertones. Soft contrast, and bright colour only as a small accent.",
+    "One fitted, one relaxed, balanced at the waist.",
+    "Pick fabric with body and drape. No logos.",
+    "Every visible choice must earn its place. Repeat 2 to 3 combinations you trust."
+   ],
+   "never": "Logo-heavy pieces, pilling or clingy knits, both pieces fitted or both relaxed."
+  },
+  "athleisure": {
+   "do": [
+    "Pair sport fabric with structure: a blazer, a sharp coat, loafers, mules or minimal sneakers.",
+    "Balance the fit: a fitted base with one relaxed layer. Straight track pants with a loose tee, joggers with a regular tee.",
+    "Monochrome sets read refined. Stay in black, grey and navy.",
+    "In winter, layer soft athletic pieces under a structured coat."
+   ],
+   "never": "Baggy head to toe. Gym leggings and a gym tee at a dinner."
+  },
+  "kurta": {
+   "do": [
+    "Start with restraint. The seam sits at the natural shoulder, then fit, proportion and texture come before embellishment.",
+    "Length picks the bottom: hip-length with jeans or skirts, knee to calf with straight pants, palazzos or churidars.",
+    "A straight cut is easiest. Cotton or linen for heat, silk blends for evenings.",
+    "Everyday: a cotton set, no dupatta, flat kolhapuris, studs.",
+    "Men: contrasting bottoms (white churidar, beige trousers), plus a Nehru jacket or stole for a fusion lift.",
+    "In cold weather, a longline jacket adds structure."
+   ],
+   "never": "Stacking embroidery, bright colour and accessories all at once."
+  },
+  "sari": {
+   "do": [
+    "One hero. A dramatic blouse means a simple drape. A statement sari means a simple blouse.",
+    "Blouse and petticoat fit is where looks fail. Match the petticoat to the sari colour and put your shoes on before pleating so the length is right.",
+    "2026 detail sits on the border, blouse or pallu, in light georgette or organza. Contrast textures: a matte silk blouse with a satin sari.",
+    "Modern blouses: a crisp shirt, a corset blouse with Kanchipuram or Banarasi silk, a halter with cotton. Keep jewellery minimal with these.",
+    "Daily and office: cotton or malai cotton with a clean silhouette."
+   ],
+   "never": "A loose blouse. A heavy blouse, heavy sari and heavy jewellery together."
+  },
+  "indian-fusion": {
+   "do": [
+    "Let one side lead. Indian anchor (a brocade jacket) with a clean Western rest, or Western anchor (a blazer) with Indian fabric or embroidery.",
+    "Balance shapes: a flowy anarkali with slim trousers, or a fitted crop or blazer with palazzos or a lehenga skirt.",
+    "Keep the palette tonal and let texture carry interest, not more colours.",
+    "The test: cover the embroidery. If it reads fully Western or fully Indian, the fusion is shallow. Good fusion is a bit of both.",
+    "Match the jewellery to the lead piece."
+   ],
+   "never": "A dupatta over a cape set. Mixing every element at once so it reads as a costume."
+  },
+  "minimalist": {
+   "do": [
+    "Reduction with intent: fewer pieces, each one chosen, with silhouette, texture and proportion doing the work. A turtleneck and trousers read sophisticated only when fit and fabric are exactly right (Vogue).",
+    "Invest in essentials and wear them on repeat; the whole outfit should be more interesting than any single part (Vogue, stylist Ali Pew).",
+    "Allow one quiet accent at most: a sculptural earring or a strong shoe, not both."
+   ],
+   "never": "logo stacking, visible distressing, an outfit where every piece is trying."
+  },
+  "preppy": {
+   "do": [
+    "Built on simple separates rather than fashion pieces: Oxford shirt, polo, crewneck knit, chinos, blazer. Layering polos or shirts is the current update (GQ, Who What Wear).",
+    "Classic, not conservative: bring in brighter colours, bold stripes and a slightly jaunty assembly (GQ).",
+    "A tennis or cricket sweater over the shoulders is the signature finishing layer (Esquire).",
+    "Loafers, boat shoes or clean white sneakers; socks are part of the look."
+   ],
+   "never": "distressed denim, sloppy fits, gym wear. Preppy is relaxed but always tidy."
+  },
+  "ivy": {
+   "do": [
+    "Natural shoulder above everything: an unpadded, undarted sack jacket. The ease is the point (MR PORTER).",
+    "Three-roll-two: button only the centre button and let the top one roll under the lapel (MR PORTER).",
+    "Worn-in beats new: frayed Oxford-cloth collars and passed-down pieces are prized, not sloppy (MR PORTER).",
+    "Codes over logos: no visible branding; quiet signifiers like a repp or club tie, and only your own (or family) monogram (MR PORTER)."
+   ],
+   "never": "padded roped shoulders, big logos, an outfit that looks bought new head to toe."
+  },
+  "skatewear": {
+   "do": [
+    "Loose and functional first: oversized graphic tee, baggy jeans or work pants, hoodie. Clothes you can move and fall in (FashionBeans, Channel NewsAsia).",
+    "Footwear anchors it: durable suede or canvas skate shoes, worn in rather than pristine (FashionBeans).",
+    "Baggy head to toe is allowed here, but keep the waistband and tee hem visible so the volume reads intentional.",
+    "A cap or beanie finishes it; accessories stay minimal and tough."
+   ],
+   "never": "skinny fits, delicate fabrics, stiff box-fresh styling."
+  },
+  "gorpcore": {
+   "do": [
+    "The signal piece is a hardshell or fleece worn as fashion; a trail or approach shoe keeps it lighter than full hiking boots (Field Mag).",
+    "Dose it: one or two technical pieces mixed with normal clothes. Head-to-toe outdoor gear reads as an actual expedition (MR PORTER).",
+    "Earth tones with one bright outdoor accent (a shell or a fleece) is the easiest palette."
+   ],
+   "never": "full expedition kit in the city, or matching every other piece of outdoor gear you own to the shell."
+  },
+  "workwear": {
+   "do": [
+    "70:30 rule: roughly 70 percent simple modern basics, 30 percent heritage statement pieces (Denimhunters rules, via Brass and Bunker).",
+    "Two-collar maximum: never stack more than two collared pieces (shirt, jacket, coat) in one outfit (Denimhunters).",
+    "Hard over soft: pair structured canvas, raw denim or leather with a soft cotton tee or knit (Denimhunters).",
+    "One statement item only: the chore coat or the boots, not both (Denimhunters)."
+   ],
+   "never": "head-to-toe workwear; that is reenactment, not style."
+  },
+  "utility": {
+   "do": [
+    "Dosage is the whole game: one military piece (field jacket, cargos, combat boots) against civilian basics. Olive plus camo plus epaulettes plus boots all at once reads as a raid on the surplus store (Lookastic).",
+    "Cargos pair easily with tees, sweatshirts, jackets and oversized knits; cropped tops and tanks in heat (Nike).",
+    "Balance the pocket bulk: wide cargos with a fitted or tucked top; slimmer cargos can take a boxier layer (Real Simple, stylist Lauren Sharkey).",
+    "Fabric changes the read: cotton and denim stay casual, satin or wool cargos dress up (Real Simple)."
+   ],
+   "never": "camo, olive, combat boots and a field jacket in one outfit."
+  },
+  "techwear": {
+   "do": [
+    "Function first: every piece should have a reason to be there, a pocket you use, a strap that moves, a fabric that sheds water. Fit is precise and tapered, never baggy (Professional Idiot).",
+    "Trousers are the foundation and deserve the budget: volume through the thigh, control at the ankle (Pause Mag).",
+    "Monochrome black, charcoal, slate or olive; one shell is the performance part of the outfit, not the start of an expedition (MR PORTER).",
+    "To cross into smart: a technical shell over knitwear and pleated trousers, everything underneath restrained (MR PORTER)."
+   ],
+   "never": "baggy fits, bright colour blocking, decorative buckles with no function."
+  },
+  "bohemian": {
+   "do": [
+    "Keep it modern: patchwork is nice and flares are great, but not together, or it becomes 70s fancy dress (The Guardian).",
+    "One plain element per outfit: a white tee with the paisley skirt, a simple knit over the ruffled dress (The Guardian).",
+    "One fuzzy texture at a time: crochet or fringing or macrame. Stacked, they read as upholstery (The Guardian).",
+    "Muted earthy palette, or black-and-white romance; faded denim bridges boho and everyday (The Guardian, InStyle)."
+   ],
+   "never": "clashing mismatched prints with a flower crown and oversized oval sunglasses, the dated 2000s version (InStyle)."
+  },
+  "coquette": {
+   "do": [
+    "Defined by trim, not silhouette: bows, ribbon, lace and pearls can sit on a slip dress, a blazer or jeans. There is no coquette shape, only coquette detailing (Fashiolabs).",
+    "Two ornament points rule: pick two, like a hair bow plus lace trim, or pearls plus ribbon lacing, and stop (Fashiolabs).",
+    "Palette stays soft: ballet pink, cream, ivory, sheer layers (Fashiolabs).",
+    "Balance the sweetness with one plain piece so it reads styled rather than costume."
+   ],
+   "never": "bows on hair, neck, wrists, shoes and bag at the same time."
+  },
+  "cottagecore": {
+   "do": [
+    "The prairie dress is the anchor: smocking or a defined waist, tiered full skirt, a romantic puff sleeve (Vogue).",
+    "Ground it with modern shoes: minimalist sandals or simple flats rather than cowboy boots, so it does not read as a costume (Vogue).",
+    "Dress over jeans is the current city variation; a sweater over the shoulders adds a preppy touch (InStyle).",
+    "Natural fabrics and a soft palette: linen, cotton, lace collars, apron skirts (Minimize My Mess)."
+   ],
+   "never": "full milkmaid costume territory, heavy hardware, harsh black leather."
+  },
+  "punk": {
+   "do": [
+    "Start with the statement graphic or band tee, ideally customised yourself with patches or hand-embroidery (Joe Browns).",
+    "Leather jacket, tartan, ripped denim and heavy boots: pick a few per outfit and wear them hard.",
+    "Anti-materialist at heart: thrifted, altered and handmade beat bought punk pieces (WikiHow).",
+    "The hardcore variant is deliberately plain: a simple tee and baggy work pants you can move in (WikiHow)."
+   ],
+   "never": "a head-to-toe shop-bought punk costume with every spike and chain at once."
+  },
+  "goth": {
+   "do": [
+    "Build gradually: fold goth elements into your style at your own dose. It is an evolution, not a costume you wear once (Nylon, Tragic Beautiful founder Melanie Cramond).",
+    "Black is the base, and texture keeps it rich: velvet, lace, leather, mesh rather than flat polyester.",
+    "Hair, makeup and accessories carry half the look (Nylon).",
+    "Give the outfit one romantic focal piece: a velvet dress, a lace blouse or statement boots."
+   ],
+   "never": "shiny cheap costume goth, or mixing every subgenre signal in one look."
+  },
+  "grunge": {
+   "do": [
+    "Reliable formulas: band tee plus ripped jeans plus plaid shirt tied at the waist plus combat boots; or a slip dress over a tee with an oversized cardigan and Docs (Minimize My Mess).",
+    "Layer intentionally, even mismatched; holes, rips and frayed edges add character (Minimize My Mess).",
+    "Palette stays muted: black, burgundy, army green, charcoal, washed-out plaids (Minimize My Mess).",
+    "Mix textures for depth: leather with knit, flannel with ripped denim. Thrift where you can (Minimize My Mess)."
+   ],
+   "never": "pristine matching sets, or polished hair and full glam against grunge clothes."
+  },
+  "dark-academia": {
+   "do": [
+    "Palette first: dark brown, charcoal and black as base, with forest green, moss, burgundy and cream (C and A).",
+    "Foundation pieces: a tweed or herringbone blazer, a wool turtleneck, a crisp shirt under a jumper, an oversized cardigan (The Fashion Design Institute).",
+    "Natural fibres read right: wool, cashmere, corduroy, leather.",
+    "Accessories lean vintage: satchel, loafers or oxfords, a watch."
+   ],
+   "never": "neon brights, sporty sneakers, anything glossy or futuristic."
+  },
+  "rockabilly": {
+   "do": [
+    "Men: white or retro tee or a fitted check shirt, slim jeans rolled at the ankle, heavy boots or smart shoes, leather jacket, a vintage-look belt (My Vintage).",
+    "Women: high-waisted silhouettes, swing or wiggle dresses, polka dots and gingham, a bandana or hair flower.",
+    "Hair and attitude are part of the outfit: quiff or victory rolls, a red lip (My Vintage).",
+    "One retro anchor piece with modern basics keeps it out of costume territory."
+   ],
+   "never": "full 1950s fancy dress head to toe on an ordinary day."
+  },
+  "mod": {
+   "do": [
+    "Colour blocking and bold geometric prints: black and white, checks, stripes, with hits of bright yellow, orange or pink (WikiHow).",
+    "Lines stay clean and sharp: mini skirt, shift dress, slim tailored trousers, a polo or turtleneck (WikiHow).",
+    "For men: a slim suit with narrow lapels, Chelsea boots, a parka over tailoring.",
+    "Hair and shoes are precise: a bob or pixie, loafers or go-go boots."
+   ],
+   "never": "floaty boho fabrics, slouchy oversized fits, distressed anything."
+  },
+  "disco": {
+   "do": [
+    "One gleaming hero piece: a sequin dress, metallic jumpsuit or shiny halter. Everything else supports it (Choose My Fashion, Adrianna Papell).",
+    "The silhouette is the dance-floor shape: fitted top with flared or wide-leg trousers, or a column that moves, with platforms for height (Choose My Fashion).",
+    "Mix textures rather than matching sparkle: one high-shine piece with one matte piece (Outfit Trends).",
+    "It has to move: if you cannot dance in it, it is not disco (InStyle)."
+   ],
+   "never": "head-to-toe sequins plus metallic accessories plus glitter makeup all together."
+  },
+  "y2k": {
+   "do": [
+    "One or two era pieces styled with current basics keeps it intentional rather than a 2003 costume (InStyle, stylist Naina Singla; LDN Fashion).",
+    "Key pieces: low-rise or baggy jeans, baby tees, cropped cardigans, mini skirts, velour sets, small shoulder bags (Cosmopolitan, Primark).",
+    "Low-rise without the midriff: swap the cropped top for a full-length one (ASOS).",
+    "Let the era details talk: butterfly motifs, rhinestones, halternecks, chrome or baby pink (Primark)."
+   ],
+   "never": "the full music-video look at once, low-rise plus baby tee plus choker plus butterfly clips plus flatforms."
+  },
+  "avant-garde": {
+   "do": [
+    "One statement leads: an asymmetric jacket, a sculptural coat or a deconstructed dress, with everything else as supporting cast (H4 London).",
+    "Balance is what makes it wearable; unbalanced, it turns theatrical (H4 London).",
+    "Know the vocabulary: deconstruction, raw edges, exposed seams, unexpected volume and shoulder shapes (GOAT, Coveti).",
+    "Anchor the statement with plain pieces: straight trousers, a simple knit, minimal shoes."
+   ],
+   "never": "two or three conceptual pieces competing in one outfit."
+  },
+  "lolita": {
+   "do": [
+    "The silhouette is non-negotiable: a bell or A-line skirt over a proper petticoat, with the hem full enough that the petticoat never looks stuffed in (The Lolita Guidebook).",
+    "A blouse under a JSK or with a skirt; coordinates run head to toe with matching headpiece, socks, shoes and bag (LolitaWear).",
+    "Buy by your measurements, not standard sizes: bust, waist and shoulder width against each item's chart (LolitaWear).",
+    "Pick one substyle (sweet, classic or gothic) and keep the whole coord inside it."
+   ],
+   "never": "a costume lolita dress with no petticoat, or mixing substyles at random."
+  },
+  "western": {
+   "do": [
+    "One or two western elements at most: boots, a snap-front shirt, fringe or a hat, anchored with modern basics (Harper's Bazaar, Choose My Fashion, Chico's).",
+    "Boots are the easiest entry point: they behave like normal leather shoes with jeans, trousers or a slip dress (Macgi).",
+    "The polished version: a black snap-front western shirt with cream satin trousers and a jazz shoe (Harper's Bazaar).",
+    "Skip double denim, overalls, athleisure and fringe outerwear around cowboy boots (Who What Wear)."
+   ],
+   "never": "hat plus boots plus fringe plus bolo plus denim-on-denim together. That is a rodeo costume."
+  },
+  "tailoring": {
+   "do": [
+    "Shoulder first: the seam ends at your shoulder tip and lies flat with no rumpling; the sleeve meets the wrist crease with a sliver of shirt cuff showing (King and Allen).",
+    "Never fasten the bottom button on a two- or three-button jacket.",
+    "Trouser break: a slight break on the shoe is the modern default; no puddling at the ankle.",
+    "Balance the pieces: slim trousers with a softer jacket, wider trousers with a sharper one."
+   ],
+   "never": "pulling at the button, sleeves swallowing the hand, a sagging seat."
+  },
+  "modest": {
+   "do": [
+    "The three-piece formula: a loose long base, a top that covers the hips, and a scarf or layer that links the two (Hi Abaya).",
+    "Coverage with intention: longer hems and higher necklines are a foundation to build style on, not a limit (Amani's).",
+    "Build the silhouette first: choose the main shape, then balance volume with calm areas (Amani's).",
+    "Test it moving: walk, sit and reach. Coverage has to hold after you leave the house (Amani's)."
+   ],
+   "never": "bulk stacked at the waist, or clingy thin fabrics that undo the coverage."
+  },
+  "balletcore": {
+   "do": [
+    "Start from the barre warmup combo: a wrap top and leggings, then dress it up with a wrap skirt and flats (Byrdie).",
+    "Layers are the look: wrap cardigans, leg warmers over leggings, a shrug (InStyle, stylist Jordan Stolch).",
+    "Glamour meets cozy: satin, tulle, soft knits and ballet flats (InStyle).",
+    "A hair ribbon or a sleek bun finishes it; the palette stays soft: pink, cream, grey, black."
+   ],
+   "never": "an actual tutu or leotard as daywear, or heavy chunky shoes."
+  },
+  "blokecore": {
+   "do": [
+    "The formula: a vintage football shirt plus straight or baggy jeans plus retro sneakers like Sambas or Gazelles (Adidas).",
+    "Tuck or half-tuck the shirt, or wear it vintage-loose; both read right.",
+    "The blokette variant: a football shirt with a skirt, bows or ballet flats (Adidas).",
+    "The shirt is the statement; keep everything else quiet."
+   ],
+   "never": "a full current kit head to toe, shirt plus shorts plus socks, off the pitch."
+  },
+  "eclectic-grandpa": {
+   "do": [
+    "Thrift first: the look depends on genuinely pre-loved pieces in good fabrics like wool, cashmere and silk (Vogue UK).",
+    "Mix-and-match separates: printed jumpers, knitted vests, polo shirts, corduroy, suede loafers (Vogue UK).",
+    "Hunt in the menswear section: oversized cable knits, faded wax jackets, old rugby shirts (Vogue UK).",
+    "Clash gently: patterns may mix, but keep the colours in one family."
+   ],
+   "never": "a brand-new grandpa costume set bought in one order."
+  },
+  "egirl": {
+   "do": [
+    "Black base for at least two thirds of the outfit; silver jewellery, never gold (Fuga Studios).",
+    "Layering is standard: longsleeve under a tee, mesh under a top, hoodie under a jacket. One layer alone is rarely enough (Fuga Studios).",
+    "Stripes and graphics replace logos: striped sleeves, anime or flame prints (Fuga Studios).",
+    "Hair and makeup are part of the look: dyed streaks, blush and stamped liner for e-girl; middle-part curtains for e-boy."
+   ],
+   "never": "a pastel soft palette, gold jewellery, a single plain layer."
+  }
+ }
+}
