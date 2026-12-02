@@ -160,6 +160,10 @@ Use the dates and slots exactly as in the plan. Never name a specific place: Fet
       const stays = { ...next.stays };
       delete stays[String(i)];
       next.stays = stays;
+      // Its days are planned again from the new area, as on the stays screen.
+      const days = { ...(next.days ?? {}) };
+      delete days[String(i)];
+      next.days = days;
     } else if (o.op === "swap" || o.op === "remove_stop" || o.op === "add_stop") {
       const i = Object.entries(next.days ?? {}).find(([, ds]) => ds.some((d) => d.date === o.date))?.[0];
       if (i === undefined) continue;
