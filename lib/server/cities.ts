@@ -152,3 +152,24 @@ export function isCountryName(name: string) {
   countryNames ??= new Set(Object.values(countries).map(([n]) => fold(n)));
   return countryNames.has(fold(name.split(",")[0]));
 }
+
+// Countries and regions whose name starts with what was typed ("Jap" →
+// Japan; "Kash" → Jammu and Kashmir), for Plan a trip's "Where to?"
+// (founder, 2 Dec 2026: "when i am typing a city or country it should
+// show up"). Regions are the states and provinces in Feta's city list.
+let regionList: { name: string; country: string }[] | null = null;
+export function areasLike(query: string, limit = 3): { name: string; kind: "country" | "region"; countryName: string }[] {
+  const q = fold(query);
+  if (q.length < 2) return [];
+  const starts = (n: string) => fold(n).startsWith(q) || fold(n).split(/[\s-]+/).some((w) => w.startsWith(q) && q.length >= 3);
+  const out: { name: string; kind: "country" | "region"; countryName: string }[] = Object.values(countries)
+    .filter(([n]) => starts(n))
+    .slice(0, limit)
+    .map(([n]) => ({ name: n, kind: "country", countryName: n }));
+  regionList ??= [...new Map(rows.filter((r) => r[2]).map((r) => [`${r[2]}|${r[3]}`, { name: String(r[2]), country: countries[r[3]]?.[0] ?? r[3] }])).values()];
+  for (const r of regionList) {
+    if (out.length >= limit * 2) break;
+    if (starts(r.name) && !out.some((o) => o.name === r.name)) out.push({ name: r.name, kind: "region", countryName: r.country });
+  }
+  return out;
+}

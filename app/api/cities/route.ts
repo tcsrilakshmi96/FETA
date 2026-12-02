@@ -1,4 +1,4 @@
-import { cityAt, cityById, cityForTimeZone, searchCities } from "@/lib/server/cities";
+import { areasLike, cityAt, cityById, cityForTimeZone, searchCities } from "@/lib/server/cities";
 
 // "Type any city": ?q=lisb → matching cities. ?near=lat,lng → the city a
 // point is in (for "Use my location"; the point is not kept or logged).
@@ -16,5 +16,7 @@ export async function GET(request: Request) {
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return Response.json({ city: null }, { status: 400 });
     return Response.json({ city: cityAt({ lat, lng }) });
   }
-  return Response.json({ cities: searchCities((url.searchParams.get("q") ?? "").slice(0, 60)) });
+  const q = (url.searchParams.get("q") ?? "").slice(0, 60);
+  // Plan a trip also suggests countries and regions as they type.
+  return Response.json({ cities: searchCities(q), ...(url.searchParams.get("trip") ? { areas: areasLike(q) } : {}) });
 }
