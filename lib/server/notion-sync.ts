@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { cityNamed, countryCodeOf } from "@/lib/server/cities";
+import { cityAt, cityNamed, countryCodeOf } from "@/lib/server/cities";
 import { distanceKm } from "@/lib/cities";
 import { serverWriteKey } from "@/lib/server/costs";
 import { placeIdFor } from "@/lib/server/places";
@@ -70,7 +70,11 @@ export function cityOf(p: { City?: string; Area?: string; Venue?: string }) {
     const w = part.split(/\s+/).filter((x) => x.length >= 4);
     return [part, w[0], w[w.length - 1]].filter(Boolean) as string[];
   });
-  return names.map(cityNamed).find((c) => c && c.country === country) ?? null;
+  const found = names.map(cityNamed).find((c) => c && c.country === country) ?? null;
+  // A neighbourhood found in Area ("Śródmieście", "Lekki") is filed under the
+  // city it's part of (Warsaw, Lagos), so people there see it (2 Dec 2026).
+  const big = found ? cityAt(found) : null;
+  return big && big.country === found!.country ? big : found;
 }
 
 // The lowest price a ticket page gives ("₹499 onwards", "£15–£25", "Free"),
