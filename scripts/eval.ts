@@ -38,7 +38,7 @@ import { readSpots } from "@/lib/server/style";
 import { listFit, listServes, TAG_IDS, vibeClash, vibeOf } from "@/lib/server/list-tags";
 import { featuredToCheck } from "@/lib/server/engine";
 import { creatorLink } from "@/lib/server/feta-places";
-import { cityOf, googlePlaceId, listSource, minPriceOf, notionTags, pinOf, POST_LINK } from "@/lib/server/notion-sync";
+import { cityOf, googlePlaceId, listSource, minPriceOf, notionTags, ownWebsite, pinOf, POST_LINK } from "@/lib/server/notion-sync";
 import { listPlace, parseTimings } from "@/lib/server/list-place";
 import { notionEventLists } from "@/lib/server/notion-events";
 import { leftNotice, limitNotice, resetTime } from "@/lib/limits";
@@ -1089,6 +1089,7 @@ async function main() {
       (AT_A_BAR.test("cocktail bars") || AT_A_BAR.test("specialty cafes") || !AT_A_BAR.test("karaoke bars") || !AT_A_BAR.test("board game cafes")) && "a bar or café read from places they love lets bars and cafés into Things to do",
       somewhereToGo(listPlace({ place_id: "x1234567890", name: "Off Beat Cafe", kind: "DO", tags: ["cafe", "art_culture", "quiet"], lat: 12.97, lng: 77.59 }, searchCities("Bengaluru", 1)[0]), "experiences") && "a Notion café filed as Do shows in Things to do",
       (googlePlaceId("1332967594202378") || !googlePlaceId("ChIJrULFmP0XrjsRln0tgA4F-y0")) && "a page number from Instagram is taken as a Google place ID",
+      (!ownWebsite("https://www.chezpanisse.com/cafe", "Chez Panisse") || !ownWebsite("https://www.opentable.com/r/waterbar", "Waterbar") || ownWebsite("https://dothebay.com/p/best-oysters", "Waterbar") || ownWebsite("https://www.zomato.com/hyderabad/angry-sardar", "Angry Sardar") || ownWebsite("https://www.travelblog.com/hyde-park", "Hyde Park") || !ownWebsite("https://lafarine.com", "La Farine")) && "a blog, article or review page is taken as a place's own website",
       (wholeSentences("Mid-December is peak season in Goa, with dry, sunny days. Staying around Calangute puts you within walking distance of beach-side dinners, all the way to the Saturday Night Market and much more besides.", 120) !== "Mid-December is peak season in Goa, with dry, sunny days.") && "a trip stop's story is cut off mid-sentence",
       (planSearches([], { category: "experiences", when: "tonight", chose: true }).searched.length > 0 || planSearches([], { category: "experiences", when: "tonight" }).searched.length === 0) && "default things to do (escape rooms, comedy) fill in for someone whose choices her lists already serve",
       (listSource("Other", "https://www.ticketmaster.no/venue/john-dee", "Ticketmaster").source !== "local" || listSource("Other", "https://www.timeout.com/oslo/bars", "Time Out").source !== "featured") && "a ticket site counts as a guide that features a place",

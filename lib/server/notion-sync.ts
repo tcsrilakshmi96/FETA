@@ -197,15 +197,48 @@ export function pinOf(pin: string, city: { lat: number; lng: number }): { lat?: 
 // picture (never Google's or a social site's). A review or directory page
 // (Restaurant Guru, OpenRice…) isn't their website either (sample check, 1 Dec 2026).
 export const POST_LINK = /reddit\.com|redd\.it|instagram\.com\/(p|reel|reels|tv|stories)\/|youtube\.com|youtu\.be|google\.|goo\.gl|restaurantguru\.|openrice\.|dinefind\.|restaurantes\.com\.pt|happycow\.|tabelog\.|tripadvisor\.|yelp\.|zomato\.|swiggy\.|justdial\.|thefork\.|foursquare\.|timeout\.com|pide\.at/i;
+// A place's own website: its address carries a word of the place's name
+// ("lafarine.com" for La Farine, "chezpanisse.com", or their own Instagram or
+// Facebook page, instagram.com/umi.warszawa for Umi), or it's where to book
+// it; anything else (a blog, a guide's article, a directory) isn't, and Feta
+// shows the website Google has instead (founder's sample checks, 1-2 Dec
+// 2026: Zomato pages, travel blogs and articles kept coming in as websites).
+const BOOKING = /(^|\.)(opentable|resy|exploretock|sevenrooms|district|eazydiner|dineout|quandoo|bookatable|tablecheck|chope|thefork)\./i;
+export function ownWebsite(url: string, name: string): boolean {
+  let host = "";
+  try {
+    host = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return false;
+  }
+  if (POST_LINK.test(url)) return false;
+  if (BOOKING.test(host)) return true;
+  const fold = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  let path = "";
+  try {
+    path = decodeURIComponent(new URL(url).pathname);
+  } catch {
+    path = "";
+  }
+  // The page's own address counts only for their Instagram or Facebook page;
+  // anywhere else a page named after them is as likely a blog post about them.
+  const social = /^(m\.|[a-z-]+\.)?(instagram|facebook)\.com$/.test(host);
+  const bare = fold(social ? host + path : host).replace(/[^a-z0-9]/g, "");
+  const words = fold(name).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !["cafe", "restaurant", "kitchen", "house", "hotel", "coffee", "bistro", "the"].includes(w));
+  const squashed = fold(name).replace(/[^a-z0-9]/g, "");
+  // A short name (Umi, OPA, PAI) counts whole.
+  return words.some((w) => bare.includes(w)) || (squashed.length >= 3 && bare.includes(squashed.slice(0, 6)));
+}
+
 function listFacts(p: Props) {
-  const website = p.Website?.url ?? "";
+  const website = ownWebsite(p.Website?.url ?? "", text(p.Name)) ? (p.Website?.url ?? "") : "";
   const picture = p.Picture?.url ?? "";
   return {
     timings: text(p.Timings).slice(0, 300),
     price: pick(p.Price),
     veg: pick(p["Veg food"]),
     veg_estimate: /estimat/i.test(text(p["Checked notes"])),
-    ...(website && !POST_LINK.test(website) ? { website } : {}),
+    ...(website ? { website } : {}),
     ...(/^https:\/\//.test(picture) && !/google|ggpht|instagram|fbcdn|youtube|ytimg|zomato|swiggy/i.test(picture) ? { picture } : {}),
   };
 }
