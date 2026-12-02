@@ -356,7 +356,7 @@ export default function Home() {
               return <WearCard tile className={`${styles.square} ${styles.wearSquare}`} plan={chosenPlan} fallback={plain} />;
             })()}
             {/* Always there: trips are part of what Feta is (founder, 14 Nov 2026). */}
-            <button type="button" className={`${styles.square} ${styles.cover}`} onClick={() => router.push(`/ask?q=${encodeURIComponent("Plan a trip for me")}`)}>
+            <button type="button" className={`${styles.square} ${styles.cover}`} onClick={() => router.push("/trip/new")}>
               <Image src="/swipes/trip.jpg" alt="" fill sizes="(max-width: 430px) 50vw, 215px" className="kenburns" />
               <span className={styles.shade} />
               <span className={styles.coverText}>

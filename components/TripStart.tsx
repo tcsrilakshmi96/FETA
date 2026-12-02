@@ -56,11 +56,20 @@ export default function TripStart() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    const city = loadCity();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the city and today are only readable in the browser
-    setHome(loadCity());
+    setHome(city);
+    // From Ask Feta's "Plan it in Plan a trip": the place filled in.
+    const asked = new URLSearchParams(window.location.search).get("q")?.trim().slice(0, 60);
+    if (asked)
+      findCities(asked).then((c) => {
+        const same = c.find((x) => x.name.toLowerCase() === asked.toLowerCase());
+        void choose(same ? { name: same.name, country: same.countryName, cityId: same.id } : { name: asked, country: "" }, city);
+      });
     const now = new Date();
     setToday(iso(now));
     setMonth(new Date(now.getFullYear(), now.getMonth(), 1));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on open
   }, []);
 
   // Free city search as they type (no AI, no Google).
@@ -81,14 +90,14 @@ export default function TripStart() {
   const money = (n: number) => new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 0 }).format(n);
   const nights = flexible ? flexNights : from && to ? Math.round((new Date(to).getTime() - new Date(from).getTime()) / 86400000) : 0;
 
-  async function choose(p: Place) {
+  async function choose(p: Place, from: City | null = home) {
     setPlace(p);
     setQ(p.name);
     setFound([]);
     setArea(null);
     setAreas(null);
     setAreasOpen(true);
-    const r = await newTrip<{ areas: Area[] }>({ action: "areas", place: p.name, country: p.country, home: home?.id });
+    const r = await newTrip<{ areas: Area[] }>({ action: "areas", place: p.name, country: p.country, home: from?.id });
     setAreas([...(r?.areas ?? []), { name: "Not sure yet", why: "Feta suggests where" }]);
   }
 

@@ -19,7 +19,8 @@ export default function TripPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   // Just planned: the route to change first (Plan a trip, step 3).
-  const step = useSearchParams().get("step");
+  // A saved trip opens at its days; Back goes through travel, stays and route.
+  const step = useSearchParams().get("step") ?? "days";
   const [home, setHome] = useState<City | null>(null);
   const [detail, setDetail] = useState<Pick | null>(null);
   const [going, setGoing] = useState<Pick | null>(null);
