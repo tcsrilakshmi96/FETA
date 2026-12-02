@@ -42,7 +42,9 @@ export default function TripStart() {
   const [regions, setRegions] = useState<Region[]>([]);
   const [place, setPlace] = useState<Place | null>(null);
   const [areas, setAreas] = useState<Area[] | null>(null);
-  const [area, setArea] = useState<string | null>(null);
+  // Where they'd like to stay: one or several areas (founder, 2 Dec 2026:
+  // "can we choose multiple areas in the beginning"), or "Not sure yet".
+  const [picked, setPicked] = useState<string[]>([]);
   const [areasOpen, setAreasOpen] = useState(false);
   // Today and the month on screen, read on the phone only.
   const [today, setToday] = useState("");
@@ -109,7 +111,7 @@ export default function TripStart() {
     setPlace(p);
     setQ(p.name);
     setFound([]);
-    setArea(null);
+    setPicked([]);
     setAreas(null);
     setAreasOpen(true);
     const r = await newTrip<{ areas: Area[] }>({ action: "areas", place: p.name, country: p.country, home: from?.id });
@@ -133,7 +135,7 @@ export default function TripStart() {
       action: "create",
       place: place.name,
       country: place.country,
-      area: area && area !== "Not sure yet" ? area : null,
+      areas: picked.filter((x) => x !== "Not sure yet"),
       start: flexible ? null : from,
       nights: Math.max(1, nights),
       adults,
@@ -178,7 +180,7 @@ export default function TripStart() {
               setQ(e.target.value);
               setPlace(null);
               setAreas(null);
-              setArea(null);
+              setPicked([]);
             }}
             placeholder="A city, a region or a country"
             aria-label="Where to?"
@@ -212,7 +214,7 @@ export default function TripStart() {
           <>
             <p className={setup.label}>Where you&apos;d like to stay</p>
             <button type="button" className={styles.select} onClick={() => setAreasOpen(!areasOpen)} aria-expanded={areasOpen}>
-              <span>{area ?? `Famous areas in ${place.name}`}</span>
+              <span>{picked.length ? picked.join(", ") : `Famous areas in ${place.name}`}</span>
               <span aria-hidden="true">▾</span>
             </button>
             {areasOpen &&
@@ -222,20 +224,31 @@ export default function TripStart() {
                 </div>
               ) : (
                 <div className={styles.drop}>
-                  {areas.map((a) => (
-                    <button
-                      key={a.name}
-                      type="button"
-                      className={area === a.name ? styles.hit : ""}
-                      onClick={() => {
-                        setArea(a.name);
-                        setAreasOpen(false);
-                      }}
-                    >
-                      <b>{a.name}</b>
-                      <small>{a.why}</small>
-                    </button>
-                  ))}
+                  {areas.map((a) => {
+                    const on = picked.includes(a.name);
+                    return (
+                      <button
+                        key={a.name}
+                        type="button"
+                        role="checkbox"
+                        aria-checked={on}
+                        className={`${styles.pickRow} ${on ? styles.hit : ""}`}
+                        onClick={() => {
+                          // "Not sure yet" stands alone; any area unticks it.
+                          if (a.name === "Not sure yet") return setPicked(on ? [] : ["Not sure yet"]);
+                          setPicked(on ? picked.filter((x) => x !== a.name) : [...picked.filter((x) => x !== "Not sure yet"), a.name]);
+                        }}
+                      >
+                        <span className={styles.tickBox} aria-hidden="true">
+                          {on ? "✓" : ""}
+                        </span>
+                        <span>
+                          <b>{a.name}</b>
+                          <small>{a.why}</small>
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               ))}
           </>
@@ -272,7 +285,7 @@ export default function TripStart() {
       <TripProgress at={2} />
       <span className={setup.kick}>
         {place?.name}
-        {area && area !== "Not sure yet" ? ` · ${area}` : ""}
+        {picked.filter((x) => x !== "Not sure yet").length ? ` · ${picked.filter((x) => x !== "Not sure yet").join(", ")}` : ""}
       </span>
       <h1 className={setup.title}>
         When, who and <strong>how much?</strong>

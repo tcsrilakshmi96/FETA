@@ -528,3 +528,33 @@
   font-size: 15px;
   color: rgba(var(--inkRGB), 0.7);
 }
+
+/* An area in the list, ticked or not: several can be chosen. */
+.drop .pickRow {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 12px;
+  align-items: center;
+}
+
+.pickRow > span:last-child {
+  display: grid;
+  gap: 2px;
+}
+
+.tickBox {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 1.5px solid rgba(var(--inkRGB), 0.35);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.hit .tickBox {
+  background: var(--rose);
+  border-color: var(--rose);
+  color: #1a1616;
+}

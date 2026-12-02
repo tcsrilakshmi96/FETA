@@ -14,6 +14,7 @@ type Body = {
   place?: string;
   country?: string;
   area?: string | null;
+  areas?: string[]; // the areas they ticked, one or several
   start?: string | null;
   nights?: number;
   adults?: number;
@@ -74,7 +75,11 @@ export async function POST(request: Request) {
   const ask: TripAsk = {
     place,
     country,
-    area: text(body.area, 40) || null,
+    ...((): { area: string | null; areas: string[] } => {
+      const ticked = (Array.isArray(body.areas) ? body.areas : []).map((a) => text(a, 40)).filter(Boolean).slice(0, 6);
+      if (ticked.length > 1) return { area: null, areas: ticked };
+      return { area: ticked[0] ?? (text(body.area, 40) || null), areas: [] };
+    })(),
     start,
     nights,
     who,
