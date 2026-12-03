@@ -335,7 +335,13 @@ Write only plain words in "reply": never tags, code or tool calls; to look somet
     // Only once a place is named: a trip with no destination asks where first.
     ((it && !!it.place && !onTripCard(it.place) && ((it.days ?? 1) > 3 || isCountryName(it.place) || ((it.days ?? 1) >= 2 && awayFromHome(it.place)))) ||
       (asked.length && tripLabel && isCountryName(asked[0].place ?? parsed.trip?.place ?? ""))));
-  if (wantsRoute) {
+  // With no chat trip on, a new trip goes to Plan a trip with just its
+  // place, so no second call is spent writing a route that's never shown.
+  const askedPlace = String((promisedTrip ? tripPlace : (it?.place ?? asked[0]?.place ?? tripPlace)) ?? "").trim();
+  if (wantsRoute && !currentTrip && askedPlace) {
+    parsed = { ...parsed, itinerary: null, route: { title: askedPlace, cities: [{ name: askedPlace, nights: 1 }] } };
+    asked.length = 0;
+  } else if (wantsRoute) {
     const route = await withCosts(db, "ask_trip_route", () => (askIs({ key: message, label: "trip route" }), routeFor(past, message, system))).catch((error) => {
       console.error(error);
       return null;
