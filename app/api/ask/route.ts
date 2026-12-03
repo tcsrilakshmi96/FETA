@@ -356,10 +356,13 @@ Write only plain words in "reply": never tags, code or tool calls; to look somet
   let tripId: string | null = null;
   let planTrip: { place: string } | null = null;
   const route = parsed.why ? null : parsed.route?.cities?.length ? cleanRoute(parsed.route) : null;
-  if (route && route.cities.length > 0 && !currentTrip) {
-    const place = (route.title.replace(/^\d+ nights? in /, "") || route.cities[0].name).slice(0, 60);
+  const toPlanTrip = (r: NonNullable<typeof route>) => {
+    const place = (r.title.replace(/^\d+ nights? in /, "") || r.cities[0].name).slice(0, 60);
     planTrip = { place };
     reply = `Let's plan ${place} in Plan a trip: where to stay, getting there and your days, all in one place.`;
+  };
+  if (route && route.cities.length > 0 && !currentTrip) {
+    toPlanTrip(route);
   } else if (route && route.cities.length > 0) {
     // An edit keeps the area they chose to stay in for a place still on it.
     for (const c of route.cities) c.base ||= currentTrip?.cities.find((x) => x.name.toLowerCase() === c.name.toLowerCase())?.base ?? null;
@@ -376,15 +379,15 @@ Write only plain words in "reply": never tags, code or tool calls; to look somet
       await db.from("trips").update(fields).eq("id", currentTrip.id);
       tripId = currentTrip.id;
     } else {
-      const { data, error } = await db.from("trips").insert({ user_id: userId, ...fields }).select("id").single();
-      if (error) console.error("Saving trip failed", error.message);
-      tripId = data?.id ?? null;
+      // Somewhere else is a new trip: planned in Plan a trip, never made in
+      // chat (founder, 1 Dec 2026), even while an older chat trip is on.
+      toPlanTrip(route);
     }
   }
   // Day plans for a city on the trip being planned belong on its card
   // (kept with the trip), not in a separate plan.
   const tripCity = onTripCard(parsed.itinerary?.place);
-  if (!tripId && currentTrip && tripCity) {
+  if (!tripId && !planTrip && currentTrip && tripCity) {
     tripId = currentTrip.id;
     reply = `Tap “plan days” under ${tripCity.name} on your trip card and I'll plan them stop by stop, near your hotel if you've chosen one.`;
   }
