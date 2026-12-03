@@ -144,7 +144,7 @@ Use the dates and slots exactly as in the plan. Never name a specific place: Fet
   let routeChanged = false;
   for (const o of (ask.ops ?? []).slice(0, 6)) {
     if (o.op === "nights" && cityAt(o.city) >= 0) {
-      next.cities[cityAt(o.city)] = { ...next.cities[cityAt(o.city)], nights: Math.max(1, Math.min(30, Math.round(o.nights))) };
+      next.cities[cityAt(o.city)] = { ...next.cities[cityAt(o.city)], nights: Math.max(1, Math.min(30, Math.round(Number(o.nights) || next.cities[cityAt(o.city)].nights))) };
       routeChanged = true;
     } else if (o.op === "add_city" && o.name) {
       const [c] = cleanRoute({ cities: [{ name: o.name, country: o.country ?? next.cities[0]?.country, nights: o.nights, story: "", focus: "" }] }).cities;
