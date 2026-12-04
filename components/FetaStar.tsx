@@ -73,9 +73,11 @@ export default function FetaStar({ cityId, cityName, onOpen }: { cityId: string;
       // there since (founder, 1 Dec 2026: "only when a new feta pick is added").
       const before = read(countKey(cityId));
       if (before !== null && count <= Number(before)) return;
-      write(countKey(cityId), String(count));
-      writeSession(shownKey(cityId));
+      // Counted as shown only once it really shows: leaving Home in the
+      // first moment would otherwise use up a city's first star.
       later(900, () => {
+        write(countKey(cityId), String(count));
+        writeSession(shownKey(cityId));
         setAway(true);
         setPill("open");
       });
