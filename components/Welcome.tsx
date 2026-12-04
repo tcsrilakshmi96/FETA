@@ -7,7 +7,8 @@ import Mascot from "@/components/Mascot";
 import ThemeToggle from "@/components/ThemeToggle";
 import { useToast } from "@/components/Toast";
 import { signInReturning } from "@/lib/auth";
-import { restoreFromAccount, saveAgeConfirmed, setUpOnThisPhone } from "@/lib/db";
+import { setAnalytics } from "@/lib/analytics";
+import { restoreFromAccount, saveAgeConfirmed, saveAnalyticsConsent, setUpOnThisPhone } from "@/lib/db";
 import { supabase } from "@/lib/supabase";
 import styles from "./Welcome.module.css";
 
@@ -24,6 +25,9 @@ const SLIDES = [
 export default function Welcome() {
   const [slide, setSlide] = useState(0);
   const [isAdult, setIsAdult] = useState(false);
+  // "Help improve Feta" (founder, 4 Dec 2026): ticked, said plainly, can be
+  // unticked here or later in You → Settings.
+  const [helpOn, setHelpOn] = useState(true);
   const touchX = useRef<number | null>(null);
   const router = useRouter();
   const toast = useToast();
@@ -76,7 +80,8 @@ export default function Welcome() {
   }
 
   function start() {
-    saveAgeConfirmed();
+    saveAgeConfirmed().then(() => saveAnalyticsConsent(helpOn));
+    setAnalytics(helpOn);
     router.push("/start");
   }
 
@@ -137,6 +142,15 @@ export default function Welcome() {
           <button type="button" role="checkbox" aria-checked={isAdult} className={styles.ageRow} onClick={() => setIsAdult(!isAdult)}>
             <span className={`${styles.tick} ${isAdult ? styles.tickOn : ""}`}>{isAdult ? "✓" : ""}</span>
             I&apos;m 18 or older
+          </button>
+        )}
+        {last && (
+          <button type="button" role="checkbox" aria-checked={helpOn} className={styles.ageRow} onClick={() => setHelpOn(!helpOn)}>
+            <span className={`${styles.tick} ${helpOn ? styles.tickOn : ""}`}>{helpOn ? "✓" : ""}</span>
+            <span>
+              Help improve Feta
+              <span className={styles.helpNote}>Anonymous taps and scrolls, through Microsoft Clarity</span>
+            </span>
           </button>
         )}
         <div className={styles.nav}>

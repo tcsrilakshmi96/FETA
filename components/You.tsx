@@ -19,7 +19,8 @@ import {
 import { loadCity } from "@/lib/cities";
 import { loadOrigin, type Origin } from "@/lib/origin";
 import WhereSheet from "@/components/WhereSheet";
-import { saveWhatsApp } from "@/lib/db";
+import { saveAnalyticsConsent, saveWhatsApp } from "@/lib/db";
+import { analyticsOn, setAnalytics } from "@/lib/analytics";
 import { showNumber } from "@/lib/phone";
 import {
   aboutOf,
@@ -60,6 +61,8 @@ export default function You() {
   const [profile, setProfile] = useState<Profile | null>(cachedProfile);
   const [appearance, setAppearanceState] = useState<Appearance>("auto");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // "Help improve Feta" (lib/analytics.ts): the choice lives on the phone.
+  const [helping, setHelping] = useState(() => typeof window !== "undefined" && analyticsOn());
   const [cityName, setCityName] = useState("");
   const [where, setWhere] = useState<Origin | null>(null);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
@@ -160,6 +163,13 @@ export default function You() {
         },
     );
     toast("These now shape your everyday picks");
+  }
+
+  function toggleHelp() {
+    const next = !helping;
+    setHelping(next);
+    setAnalytics(next);
+    saveAnalyticsConsent(next);
   }
 
   function toggle(kind: "location" | "public_reviews") {
@@ -524,6 +534,13 @@ export default function You() {
                 <span
                   className={`switch ${profile.consent.publicReviews ? "on" : ""}`}
                 />
+              </button>
+              <button type="button" role="switch" aria-checked={helping} className={styles.row} onClick={toggleHelp}>
+                <span>
+                  Help improve Feta
+                  <span className={styles.source}>Anonymous taps and scrolls, through Microsoft Clarity</span>
+                </span>
+                <span className={`switch ${helping ? "on" : ""}`} />
               </button>
               {profile.whatsapp && (
                 <div className={styles.row}>

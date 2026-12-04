@@ -728,5 +728,10 @@
   "kind": "column",
   "name": "notion_events.picture",
   "file": "20261130150000_event_pins.sql"
+ },
+ {
+  "kind": "column",
+  "name": "profiles.consent_analytics",
+  "file": "20261204100000_analytics_consent.sql"
  }
 ]

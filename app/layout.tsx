@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Outfit } from "next/font/google";
+import Clarity from "@/components/Clarity";
 import Feedback from "@/components/Feedback";
 import FreshVersion from "@/components/FreshVersion";
 import { ToastProvider } from "@/components/Toast";
@@ -53,13 +54,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             __html: `try{var t=localStorage.getItem("feta.theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}`,
           }}
         />
-        <div className="app">
+        {/* Clarity sees taps and scrolls, never the words (lib/analytics.ts). */}
+        <div className="app" data-clarity-mask="true">
           <ToastProvider>{children}</ToastProvider>
           {/* Feedback reads the page address, so it waits inside Suspense. */}
           <Suspense>
             <Feedback />
             <FreshVersion />
           </Suspense>
+          <Clarity />
         </div>
       </body>
     </html>

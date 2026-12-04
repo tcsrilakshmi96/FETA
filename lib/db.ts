@@ -105,6 +105,18 @@ export function saveLocationConsent(granted: boolean) {
   });
 }
 
+// "Help improve Feta" (Microsoft Clarity, lib/analytics.ts): asked on the
+// last Welcome card and switched in You → Settings.
+export function saveAnalyticsConsent(granted: boolean) {
+  return run("analytics consent", async (userId) => {
+    const { error } = await supabase()
+      .from("profiles")
+      .update({ consent_analytics: granted, updated_at: new Date().toISOString() })
+      .eq("id", userId);
+    return error ? { error } : logConsent(userId, "analytics", granted);
+  });
+}
+
 export function saveCityToDb(city: City) {
   return run("city", (userId) =>
     supabase()

@@ -132,6 +132,10 @@ try {
   const { error: added } = await db.from("style_profiles").update({ styles: ["minimal", "streetwear"], updated_at: new Date().toISOString() }).eq("user_id", me);
   const { data: both } = await db.from("style_profiles").select("styles").maybeSingle();
   ok("Styles brought along are added to the account's own", !added && both?.styles?.join() === "minimal,streetwear", added?.message);
+  // "Help improve Feta" (lib/analytics.ts): the choice is saved and logged like the other consents.
+  const { error: helpSaved } = await db.from("profiles").update({ consent_analytics: false, updated_at: new Date().toISOString() }).eq("id", me);
+  const { error: helpLogged } = await db.from("consent_log").insert({ user_id: me, kind: "analytics", granted: false });
+  ok("The Help improve Feta choice is saved and logged", !helpSaved && !helpLogged, (helpSaved ?? helpLogged)?.message);
   const { error: tooMany } = await db.from("style_inspiration").upsert({ photos: Array(9).fill("data:image/jpeg;base64,AAAA"), reads: [] });
   ok("More than 8 inspiration photos are refused", !!tooMany);
   const { error: notPhoto } = await db.from("style_inspiration").upsert({ photos: ["<script>hello</script>"], reads: [] });
