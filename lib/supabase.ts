@@ -39,7 +39,7 @@ function qaCode(): string | null {
     return qaInLink();
   }
 }
-const isQa = () => !!qaCode();
+export const isQa = () => !!qaCode();
 
 async function markTest() {
   const { error } = await supabase().rpc("mark_test", { p_code: qaCode() });
