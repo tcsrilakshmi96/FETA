@@ -4,7 +4,11 @@
 // screen; it is also saved to their account and the consent log (lib/db.ts).
 // Every word on screen is masked for Clarity (data-clarity-mask on the app,
 // app/layout.tsx), so Google's place data never reaches it; taps and
-// scrolls still show. Only on Feta's own site, never on test servers.
+// scrolls still show. Only on Feta's own site, never on test servers, and
+// never for test visitors (?qa=<tester code>): they aren't counted as people,
+// and Clarity would record the link with the tester code in it.
+import { isQa } from "@/lib/supabase";
+
 const KEY = "feta.analytics";
 const PROJECT = "znq57jjvj0";
 const LIVE = /(^|\.)askfeta\.com$|^feta-beige\.vercel\.app$/;
@@ -36,7 +40,7 @@ export function setAnalytics(on: boolean) {
 }
 
 export function startAnalytics() {
-  if (typeof window === "undefined" || !analyticsOn() || !LIVE.test(location.hostname) || window.clarity) return;
+  if (typeof window === "undefined" || !analyticsOn() || !LIVE.test(location.hostname) || isQa() || window.clarity) return;
   const c: Clarity = (...args: unknown[]) => {
     (c.q = c.q ?? []).push(args);
   };
