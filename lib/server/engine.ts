@@ -418,6 +418,8 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
   if (found.wildcard && !only && events.length + picked.shown >= 4 && !picked.chosen.some((c) => c.candidate.place.id === found.wildcard!.place.id)) {
     const at = Math.max(0, Math.min(3 - events.length, picked.shown - 1));
     picked.chosen.splice(at, 0, { candidate: found.wildcard, ranked: null });
+    // A list with room to spare shows one more, so the wildcard doesn't push a place that fits them into backup.
+    if (events.length + picked.shown < need) picked.shown += 1;
   }
   const result = { ...found, ...picked };
   if (result.chosen.length === 0 && events.length === 0) {
