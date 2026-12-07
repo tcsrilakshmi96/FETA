@@ -374,7 +374,7 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
       ...(body.searches ? { searches: Math.min(4, Math.max(1, body.searches)) } : body.search ? { searches: 1 } : {}),
       ...(body.search ? { search: true } : {}),
       favourites: (intents) =>
-        fetaCandidates({ db, taste: effective, body, city, origin, exclude, needsDiet, shownBefore, intents: body.search ? intents.filter((i) => i.id === "asked") : intents }),
+        fetaCandidates({ db, taste: effective, body, city, origin, exclude, needsDiet, shownBefore, at, intents: body.search ? intents.filter((i) => i.id === "asked") : intents }),
     });
   } catch (error) {
     console.error(error);
@@ -878,6 +878,7 @@ async function fetaCandidates(ctx: {
   needsDiet: boolean;
   intents: Intent[];
   shownBefore?: Map<string, number>;
+  at?: At; // a day and time asked for in chat, checked as for Google's places
 }): Promise<Curated> {
   const kinds: Kind[] = ctx.body.category === "food_drinks" ? ["EAT", "DRINK"] : ["DO"];
   const [curated, guides, community] = await Promise.all([
@@ -973,6 +974,10 @@ async function fetaCandidates(ctx: {
     exclude: new Set(places.filter((p) => !notes.has(p.id) && ctx.exclude.has(p.id)).map((p) => p.id)),
     city: ctx.city,
     evening: !!ctx.body.evening,
+    // The same hours rule as Google's places (curate.ts): a time asked for in
+    // chat is checked for that time, and a day plan checks each stop later.
+    at: ctx.at,
+    anyHours: !!ctx.body.dayPlan,
   });
   // The wildcard (founder, 1 Dec 2026: "innovative picks"): a place from her
   // lists with a story (hers, a creator's post, a guide, a local favourite)
