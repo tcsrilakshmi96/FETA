@@ -458,6 +458,8 @@ export default function Lists() {
                           onClick={() => {
                             cancelPlan(c.plan!.id);
                             setPlans((all) => all.filter((x) => x.id !== c.plan!.id));
+                            // Its shared links stop too, so they don't come back as cards of their own.
+                            setShares((all) => all.filter((x) => x.planId !== c.plan!.id));
                             toast("Plan removed");
                           }}
                         >
@@ -697,6 +699,7 @@ export default function Lists() {
           onSaved={(plan) => setPlans((all) => [plan, ...all.filter((p) => p.id !== plan.id)])}
           onCancelled={(id) => {
             setPlans((all) => all.filter((p) => p.id !== id));
+            setShares((all) => all.filter((x) => x.planId !== id));
             toast("Plan cancelled");
           }}
         />
