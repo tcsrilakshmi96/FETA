@@ -67,7 +67,9 @@ export default function Style() {
   const [settledNow, setSettledNow] = useState(false);
 
   const wears = profile?.wears ?? "women";
-  const look = set && mode !== "where" ? (set.looks[mode === "wearing" || mode === "worn" ? (set.chosen ?? li) : Math.min(li, set.looks.length - 1)] ?? null) : null;
+  // Which of the set's looks is on screen: today's worn one, else the one browsed to.
+  const at = set ? (mode === "wearing" || mode === "worn" ? (set.chosen ?? li) : Math.min(li, set.looks.length - 1)) : 0;
+  const look = set && mode !== "where" ? (set.looks[at] ?? null) : null;
   // Each look's own picture (the outfit, never on them: founder, 25 Nov
   // 2026, a look made on her photo didn't keep her face) is made as it comes
   // on screen. Photos added for "On me" before leave the phone.
@@ -248,16 +250,18 @@ export default function Style() {
   }
   async function swap(i: number) {
     if (!set || !look || !f || !origin) return;
-    const key = `${set.id}:${li}:${i}`;
+    // The look on screen, which is today's worn look when wearing it (after
+    // browsing the others, li can point at a different one).
+    const key = `${set.id}:${at}:${i}`;
     const before = [...(tried.current[key] ?? []), look.pieces[i].name];
     tried.current[key] = before;
     setSwapping(true);
-    const r = await swapInSet(set, f, origin.city.id, li, i, before);
+    const r = await swapInSet(set, f, origin.city.id, at, i, before);
     setSwapping(false);
     setSheet(null);
     if (r.set) {
       setSet(r.set);
-      toast(`New ${r.set.looks[li].pieces[i].name.toLowerCase()}, the rest stays`);
+      toast(`New ${r.set.looks[at].pieces[i].name.toLowerCase()}, the rest stays`);
     } else toast(r.notice ?? "Couldn't find another one just now.");
   }
   function buy(name: string) {
