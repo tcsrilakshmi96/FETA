@@ -157,9 +157,14 @@ Use the dates and slots exactly as in the plan. Never name a specific place: Fet
     } else if (o.op === "area" && cityAt(o.city) >= 0) {
       const i = cityAt(o.city);
       next.cities[i] = { ...next.cities[i], base: String(o.area).slice(0, 40) };
+      // Its stays and day plans were found from the old area: they're made
+      // again from the new one, as choosing an area on the trip does.
       const stays = { ...next.stays };
       delete stays[String(i)];
+      const days = { ...(next.days ?? {}) };
+      delete days[String(i)];
       next.stays = stays;
+      next.days = days;
     } else if (o.op === "swap" || o.op === "remove_stop" || o.op === "add_stop") {
       const i = Object.entries(next.days ?? {}).find(([, ds]) => ds.some((d) => d.date === o.date))?.[0];
       if (i === undefined) continue;
