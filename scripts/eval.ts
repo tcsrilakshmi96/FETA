@@ -21,7 +21,7 @@ import { searchCities } from "@/lib/server/cities";
 import { becauseFor, curate, eventsFirst, KIND_MAX, listOrder, namedPlace, pickFrom, selectPicks } from "@/lib/server/curate";
 import { cityCalendar, eventOver, eventPasses, landsOnSame, searchChip } from "@/lib/server/events";
 import { activityHere, allIntents, planSearches, servesLabels, type Intent } from "@/lib/server/intents";
-import { nearestFirst } from "@/lib/nearest";
+import { doTileFor, nearestFirst } from "@/lib/nearest";
 import { applyHardFilters, hostVenue, somewhereToGo, trustedRating, rulesBroken, dietOk, mainlyAvoided, notANightOut, distanceLimitKm, TRIP_OUT_KM, kindOf, mainlyMeat, mainlyNonVeg, popularCap, POPULAR_REVIEWS, weeklyHours, openTonight, type Candidate, type Category, type Pick, type Taste, type Tweak, type When } from "@/lib/server/picks";
 import { planEvenings } from "@/lib/plan";
 import { planIsOver, planNight, roomForOne, type NightPlace } from "@/lib/night-plan";
@@ -949,6 +949,8 @@ async function main() {
     dietOk(pl("Trattoria Roma", "italian_restaurant", null), withDiet("vegetarian"), "GB") && "vegetarian abroad: a place with no answer passes",
     // Home's Eat and Do read as one outing (tester, 26 Nov 2026: 18 km apart)
     nearestFirst([{ placeId: "far", lat: 13.1, lng: 77.6 }, { placeId: "near", lat: 12.971, lng: 77.601 }] as never, { placeId: "eat", lat: 12.97, lng: 77.6 } as never)[0].placeId !== "near" && "the thing to do nearest the dinner isn't first",
+    doTileFor([{ placeId: "d0", lat: 12.97, lng: 77.6 }, { placeId: "d1", lat: 13.1, lng: 77.6 }, { placeId: "d2", lat: 12.8, lng: 77.6 }] as never, { placeId: "e1", lat: 12.801, lng: 77.6 } as never, 1)?.placeId !== "d2" && "from the second visit Home's Do tile is far from the Eat tile's place",
+    doTileFor([{ placeId: "d0", lat: 12.97, lng: 77.6 }, { placeId: "d1", lat: 12.971, lng: 77.6 }, { placeId: "d2", lat: 12.8, lng: 77.6 }] as never, { placeId: "e1", lat: 12.97, lng: 77.6 } as never, 1)?.placeId !== "d1" && "Home's Do tile stops taking turns when it's already near",
     nearestFirst([{ placeId: "best", lat: 12.98, lng: 77.6 }, { placeId: "nearer", lat: 12.9701, lng: 77.6 }] as never, { placeId: "eat", lat: 12.97, lng: 77.6 } as never)[0].placeId !== "best" && "the best thing to do loses its place though it's already close",
     // Ask Feta knows Home's picks (tester, 26 Nov 2026), by ref and Feta's own words only
     homePicks([{ ref: "eat1", placeId: "a", kind: "EAT", serves: ["cuisine_thai"], lat: 12.97, lng: 77.6 }, { ref: "x9", placeId: "b" }, { ref: "do1", placeId: "c", kind: "EVENT", name: "Pizza class", lat: 13.1, lng: 77.6 }]).map((p) => p.ref).join() !== "eat1,do1" && "Ask takes a Home pick with a made-up ref",

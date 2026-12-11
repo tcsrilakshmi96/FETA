@@ -32,6 +32,7 @@ import { loadStyleProfile, tonightPlan, type TonightPlan } from "@/lib/style-cli
 import styles from "./Home.module.css";
 import sheet from "./Sheet.module.css";
 import { isNew, markSeen } from "@/lib/seen";
+import { doTileFor, inTurn } from "@/lib/nearest";
 
 // Home (founder's design, 12 Nov 2026; redesign 14 Nov 2026): a magazine
 // headline, "Choose for me" (one answer for tonight, after "something new or
@@ -175,7 +176,7 @@ export default function Home() {
   // one outing (tester, 26 Nov 2026).
   // Each visit leads with the next of the top 3 (founder, 1 Dec 2026: the
   // same place led Home every time).
-  const lead3 = (slot: Slot | undefined) => (slot && slot.picks.length ? slot.picks[turn % Math.min(3, slot.picks.length)] : undefined);
+  const lead3 = (slot: Slot | undefined) => (slot && slot.picks.length ? inTurn(slot.picks, turn)[0] : undefined);
   const eatTop = wantsFood && wantsDo && food && !food.loading ? lead3(food) : undefined;
   const apart = (p: Pick) =>
     eatTop && eatTop.lat !== undefined && eatTop.lng !== undefined && p.lat !== undefined && p.lng !== undefined
@@ -226,7 +227,8 @@ export default function Home() {
   // "one category shouldn't overpower the other"; option F). No mascots on
   // Home's tiles; the cheese stays in Choose for me and Ask Feta.
   function cover(c: Category, slot: Slot | undefined) {
-    const top = lead3(slot);
+    // Do stays near the Eat tile's place, whichever of the top 3 Eat shows this visit.
+    const top = c === "experiences" && eatTop && slot && !slot.loading ? doTileFor(slot.picks, eatTop, turn) : lead3(slot);
     const label = c === "food_drinks" ? "EAT" : "DO";
     const tone = c === "food_drinks" ? styles.kEat : styles.kDo;
     const badge = top ? eventBadge(top, city.timeZone) : null;
