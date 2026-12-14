@@ -237,7 +237,7 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
     if (!fresh) return json({ picks: [] });
     const has = new Set(Array.isArray(body.shown) ? body.shown.filter((id) => typeof id === "string").slice(0, 200) : []);
     const events = previous.filter((p) => p.event && !has.has(p.placeId));
-    const shown = events.length ? await showStored(events, null, { db, taste: effective, body, city, origin, exclude, needsDiet, fullHour: crossed }) : null;
+    const shown = events.length ? await showStored(events, null, { db, taste: effective, body, city, origin, exclude, needsDiet, fullHour: crossed, at }) : null;
     return json({ picks: shown?.picks ?? [] });
   }
   // "Show me more" on a kept list: its next backup places, checked live,
@@ -247,13 +247,13 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
     const seen = new Set(Array.isArray(body.shown) ? body.shown.filter((id) => typeof id === "string") : []);
     const next = (latest.picks as StoredPick[]).filter((p) => p.spare && !seen.has(p.placeId) && !exclude.has(p.placeId));
     if (next.length) {
-      const more = await showStored(next.slice(0, SHOW).map((p) => ({ ...p, spare: false })), null, { db, taste: effective, body, city, origin, exclude, needsDiet, fullHour: crossed });
+      const more = await showStored(next.slice(0, SHOW).map((p) => ({ ...p, spare: false })), null, { db, taste: effective, body, city, origin, exclude, needsDiet, fullHour: crossed, at });
       if (more.picks.length) return json({ picks: more.picks });
     }
   }
   let checked: Awaited<ReturnType<typeof showStored>> | null = null;
   if (previous.length) {
-    checked = await showStored(previous, latest!.banner, { db, taste: effective, body, city, origin, exclude, needsDiet, fullHour: crossed });
+    checked = await showStored(previous, latest!.banner, { db, taste: effective, body, city, origin, exclude, needsDiet, fullHour: crossed, at });
     if (checked.picks.length >= Math.min(4, previous.length)) return json(checked.reply);
   }
 
@@ -267,7 +267,7 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
     // The set just checked is shown as it is, never checked a second time
     // (audit, 24 Nov 2026: the same places were paid for twice).
     if (latest) {
-      const shown = checked ?? (await showStored(firstShown(latest), latest.banner, { db, taste: effective, body, city, origin, exclude, needsDiet, fullHour: crossed }));
+      const shown = checked ?? (await showStored(firstShown(latest), latest.banner, { db, taste: effective, body, city, origin, exclude, needsDiet, fullHour: crossed, at }));
       if (shown.picks.length > 0) return json({ ...shown.reply, notice: await limitNoticeHere("kept"), limited: true });
     }
     return json({ picks: [], notice: await limitNoticeHere("picks"), limited: true });
@@ -560,6 +560,9 @@ async function showStored(
     exclude: Set<string>;
     needsDiet: boolean;
     fullHour?: boolean;
+    // A day and time asked for in chat: the kept set is re-checked for it,
+    // as it was found, not for right now.
+    at?: At;
   },
 ): Promise<{ picks: Pick[]; stored: StoredPick[]; reply: Reply }> {
   const today = cityCalendar(ctx.city.timeZone).today;
@@ -585,7 +588,7 @@ async function showStored(
   // changes is whether it's open and still there (backend audit, 23 Nov
   // 2026: re-checking with their everyday distance dropped a whole-city set
   // and paid for a new search; a trip out at the weekend vanished).
-  const passed = applyHardFilters(places, { taste: ctx.taste, category: ctx.body.category, when: ctx.body.when, origin: ctx.origin, exclude: ctx.exclude, city: ctx.city, foodDrinkOk: () => true, drinkOk: () => true, untypedOk: () => true, reachKm: () => Infinity, anyHours: ctx.body.dayPlan, evening: !!ctx.body.evening, fullHour: ctx.fullHour });
+  const passed = applyHardFilters(places, { taste: ctx.taste, category: ctx.body.category, when: ctx.body.when, origin: ctx.origin, exclude: ctx.exclude, city: ctx.city, foodDrinkOk: () => true, drinkOk: () => true, untypedOk: () => true, reachKm: () => Infinity, anyHours: ctx.body.dayPlan, at: ctx.at, evening: !!ctx.body.evening, fullHour: ctx.fullHour });
   const byId = new Map<string, Candidate>(passed.map((c) => [c.place.id, c]));
   const placePicks = await Promise.all(
     placeStored
