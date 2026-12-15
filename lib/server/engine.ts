@@ -736,7 +736,7 @@ async function eventPicks(ctx: {
       }
     }
   }
-  // A kind shown as events only (live music, comedy) with nothing on in its
+  // A kind shown as events only (live music) with nothing on in its
   // window: the next one in her events in the coming two weeks, said so on
   // the card (founder, 30 Nov 2026: "say the closest live music is this day").
   const onIn = new Set(turns.map((t) => t.intent));

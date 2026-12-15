@@ -67,7 +67,8 @@ export function cleanRoute(route: RouteIn) {
         name: c.name!.slice(0, 40),
         country: (c.country ?? match?.countryName ?? "").slice(0, 40),
         cityId: match ? match.id : null,
-        nights: Math.max(1, Math.min(30, Math.round(c.nights ?? 1))),
+        // Nights sent as words ("three") or not at all count as 1, never NaN (audit, 10 Dec 2026).
+        nights: Math.max(1, Math.min(30, Math.round(Number(c.nights) || 1))),
         story: (c.story ?? "").slice(0, 280),
         focus: (c.focus ?? "").slice(0, 80),
         areas: (Array.isArray(c.areas) ? c.areas : [])
