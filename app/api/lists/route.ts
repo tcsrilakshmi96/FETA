@@ -40,9 +40,8 @@ const MAX_PHOTOS = 8; // Google charges per photo, so only the top of the list g
 export async function GET(request: Request) {
   const token = request.headers.get("authorization")?.replace(/^Bearer /, "");
   if (!token) return Response.json({ error: "Not signed in" }, { status: 401 });
-  const url = new URL(request.url);
-  const lat = Number(url.searchParams.get("lat"));
-  const lng = Number(url.searchParams.get("lng"));
+  // Where they are comes in a header, never the address (audit, 6 Dec 2026).
+  const [lat = 0, lng = 0] = (request.headers.get("x-feta-near") ?? "").split(",").map(Number);
   const here = Number.isFinite(lat) && Number.isFinite(lng) && (lat || lng) ? { lat, lng } : null;
   // Places whose live details the phone already has (audit, 24 Nov 2026:
   // every save or skip made Saved look up all 30 again, about ₹45).

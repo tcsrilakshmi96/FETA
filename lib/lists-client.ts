@@ -20,7 +20,7 @@ export function forgetLists() {
 
 export async function fetchLists(origin: Origin | null): Promise<ListItem[] | null> {
   // Rounded to about 100 m, so a refreshed location still finds the copy.
-  const q = origin ? `?lat=${origin.lat.toFixed(3)}&lng=${origin.lng.toFixed(3)}` : "";
+  const q = origin ? `${origin.lat.toFixed(3)},${origin.lng.toFixed(3)}` : "";
   if (kept && kept.q === q && Date.now() - kept.at < KEEP_MS) return kept.items;
   await currentUserId();
   const { data } = await supabase().auth.getSession();
@@ -28,8 +28,9 @@ export async function fetchLists(origin: Origin | null): Promise<ListItem[] | nu
   if (!token) return null;
   const fresh = [...live].filter(([, v]) => v.q === q && Date.now() - v.at < KEEP_MS);
   try {
-    // In a header, not the address: what they saved stays out of logs.
-    const res = await fetch(`/api/lists${q}`, { headers: { Authorization: `Bearer ${token}`, "x-feta-have": fresh.map(([id]) => id).join(",") } });
+    // In headers, not the address: what they saved and where they are stay
+    // out of request logs (audit, 6 Dec 2026).
+    const res = await fetch("/api/lists", { headers: { Authorization: `Bearer ${token}`, "x-feta-have": fresh.map(([id]) => id).join(","), ...(q ? { "x-feta-near": q } : {}) } });
     if (!res.ok) return kept?.items ?? null;
     const body = (await res.json()) as { items: ListItem[]; notice?: string };
     // Over today's limit: what the phone already knows of each place, else
