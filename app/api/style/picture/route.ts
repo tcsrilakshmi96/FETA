@@ -47,8 +47,18 @@ export async function POST(request: Request) {
       later(async () => {
         const spots = await findSpots(image, look.pieces).catch(() => null);
         if (spots) await db.from("look_pictures").update({ spots }).eq("look_id", look.id);
-        const { data: old } = await db.from("look_pictures").select("look_id").order("created_at", { ascending: false }).range(60, 200);
-        if (old?.length) await db.from("look_pictures").delete().in("look_id", old.map((r) => r.look_id));
+        // The newest 60 are kept, and the pictures of the last 30 looks they
+        // wore always are, so Wear it again never pays for a picture twice and
+        // Looks you wore shows the real one (audit, 9 Dec 2026; founder's yes,
+        // 15 Dec 2026). Never more than 60, under the database's cap of 80.
+        const { data: worn } = await db.from("style_sets").select("looks, chosen").not("chosen", "is", null).order("chosen_at", { ascending: false }).limit(30);
+        const keepWorn = new Set((worn ?? []).map((w) => String((w.looks as { id?: string }[])?.[w.chosen as number]?.id ?? "").slice(0, 40)).filter(Boolean));
+        const { data: all } = await db.from("look_pictures").select("look_id").order("created_at", { ascending: false }).limit(200);
+        const ids = (all ?? []).map((r) => r.look_id as string);
+        const wornHere = ids.filter((id) => keepWorn.has(id));
+        const others = ids.filter((id) => !keepWorn.has(id));
+        const old = others.slice(Math.max(0, 60 - wornHere.length));
+        if (old.length) await db.from("look_pictures").delete().in("look_id", old);
       });
       return Response.json({ image });
     } catch (error) {
