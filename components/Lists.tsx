@@ -315,6 +315,36 @@ export default function Lists() {
     });
   }
 
+  // A plan leaves at once and is cancelled (its shared links stopped) only
+  // once the Undo has gone, as places and trips are (audit, 8 Dec 2026;
+  // founder's yes, 15 Dec 2026). If cancelling fails, it comes back and says so.
+  function removePlan(id: string) {
+    const plan = plans.find((x) => x.id === id);
+    const itsShares = shares.filter((x) => x.planId === id);
+    if (!plan) return;
+    let undone = false;
+    const putBack = () => {
+      setPlans((all) => (all.some((x) => x.id === id) ? all : [plan, ...all]));
+      setShares((all) => [...all, ...itsShares.filter((x) => !all.includes(x))]);
+    };
+    setPlans((all) => all.filter((x) => x.id !== id));
+    // Its shared links stop too, so they don't come back as cards of their own.
+    setShares((all) => all.filter((x) => x.planId !== id));
+    const timer = window.setTimeout(async () => {
+      if (undone || (await cancelPlan(id))) return;
+      putBack();
+      toast("Couldn't remove the plan just now. Try again.");
+    }, 5500);
+    toast("Plan removed", {
+      label: "Undo",
+      run: () => {
+        undone = true;
+        window.clearTimeout(timer);
+        putBack();
+      },
+    });
+  }
+
   const ticked = (items ?? []).filter((i) => i.list === "want" && i.weekendFor === saturday);
   const isTicked = (i: ListItem) => i.list === "want" && i.weekendFor === saturday;
 
@@ -455,15 +485,7 @@ export default function Lists() {
                           type="button"
                           className={styles.planRemove}
                           aria-label="Remove this plan"
-                          onClick={async () => {
-                            const id = c.plan!.id;
-                            // Said only once it's really gone (audit, 8 Dec 2026: "Plan removed" showed even when it failed).
-                            if (!(await cancelPlan(id))) return toast("Couldn't remove the plan just now. Try again.");
-                            setPlans((all) => all.filter((x) => x.id !== id));
-                            // Its shared links stop too, so they don't come back as cards of their own.
-                            setShares((all) => all.filter((x) => x.planId !== id));
-                            toast("Plan removed");
-                          }}
+                          onClick={() => removePlan(c.plan!.id)}
                         >
                           ✕
                         </button>
