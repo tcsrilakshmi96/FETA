@@ -22,12 +22,35 @@ export type TripStep = "stays" | "travel" | "days";
 const MODE_ICON: Record<string, string> = { train: "🚆", flight: "✈️", bus: "🚌", ferry: "⛴", car: "🚕" };
 const hours = (m: number) => (m < 60 ? `${m} min` : `about ${Math.floor(m / 60)} h${m % 60 >= 15 ? ` ${Math.round((m % 60) / 5) * 5}` : ""}`);
 
+// Stays found for a trip, kept on the phone for an hour (Google's data, as
+// picks are), each place's only while its area and the budget are the same.
+const STAYS_KEY = "feta.trip.stays.";
+const STAYS_MS = 60 * 60 * 1000;
+type KeptStays = { at: number; budget: string | null; places: { base: string | null; name: string; stays: Stay[] }[] };
+function keptStays(id: string, trip: Trip): (Stay[] | null)[] | null {
+  try {
+    const k = JSON.parse(sessionStorage.getItem(STAYS_KEY + id) ?? "null") as KeptStays | null;
+    if (!k || Date.now() - k.at > STAYS_MS || k.budget !== (trip.hotel_budget ?? null)) return null;
+    return trip.cities.map((c, i) => (k.places[i] && k.places[i].name === c.name && k.places[i].base === (c.base ?? null) ? k.places[i].stays : null));
+  } catch {
+    return null;
+  }
+}
+function keepStays(id: string, trip: Trip, stays: Stay[][]) {
+  try {
+    const k: KeptStays = { at: Date.now(), budget: trip.hotel_budget ?? null, places: trip.cities.map((c, i) => ({ base: c.base ?? null, name: c.name, stays: stays[i] ?? [] })) };
+    sessionStorage.setItem(STAYS_KEY + id, JSON.stringify(k));
+  } catch {
+    // Storage full or blocked: found again next time.
+  }
+}
+
 export default function TripSteps({ id, step, onStop }: { id: string; step: TripStep; onStop: (p: Pick) => void }) {
   const router = useRouter();
   const toast = useToast();
   const [trip, setTrip] = useState<Trip | null>(null);
   const [city, setCity] = useState(0);
-  const [stays, setStays] = useState<Stay[][] | null>(null);
+  const [stays, setStays] = useState<(Stay[] | null)[] | null>(null);
   const [transport, setTransport] = useState<TripTransport | null>(null);
   const [busy, setBusy] = useState("");
   const [dayAt, setDayAt] = useState("");
@@ -51,14 +74,27 @@ export default function TripSteps({ id, step, onStop }: { id: string; step: Trip
     });
   }, [id]);
 
-  // The stays for every place, in their budget (one search a place, about ₹3).
+  // The stays for every place, in their budget (one search a place, about
+  // ₹3). The phone keeps what it found for an hour, as it does picks, so
+  // coming back to this step or changing one place's area searches only the
+  // places it has nothing for (audit, 2 Dec 2026; founder's yes, 15 Dec 2026).
   useEffect(() => {
-    if (step !== "stays" || !trip || stays || !read) return;
+    if (step !== "stays" || !trip || !read) return;
+    const have = stays ?? keptStays(id, trip);
+    const only = trip.cities.map((_, i) => i).filter((i) => !have?.[i]);
+    if (!only.length) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the phone's kept stays are only readable in the browser
+      if (!stays) setStays(have);
+      return;
+    }
     let live = true;
-    tripAction<{ stays: Stay[][]; error?: string }>({ id, action: "stays", budget: trip.hotel_budget, home: home?.id ?? null }).then((r) => {
+    tripAction<{ stays: (Stay[] | null)[]; error?: string }>({ id, action: "stays", budget: trip.hotel_budget, home: home?.id ?? null, only }).then((r) => {
       if (!live) return;
-      if (r?.stays) setStays(r.stays);
-      else setNotice(r?.error ?? "Couldn't find stays just now. Try again in a minute.");
+      if (r?.stays) {
+        const next = trip.cities.map((_, i) => r.stays[i] ?? have?.[i] ?? []);
+        setStays(next);
+        keepStays(id, trip, next);
+      } else setNotice(r?.error ?? "Couldn't find stays just now. Try again in a minute.");
     });
     return () => {
       live = false;
@@ -137,7 +173,8 @@ export default function TripSteps({ id, step, onStop }: { id: string; step: Trip
       setBusy("area");
       const r = await tripAction<{ trip: Trip }>({ id, action: "base", index: city, base: name });
       if (r?.trip) setTrip(r.trip);
-      setStays(null);
+      // Only this place's stays are found again.
+      setStays((all) => all && all.map((l, i) => (i === city ? null : l)));
       setBusy("");
     }
     async function choose(placeId: string) {

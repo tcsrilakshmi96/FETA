@@ -27,6 +27,7 @@ type Body = {
   fromDay?: number;
   hotel?: { lat?: number; lng?: number } | null;
   home?: string | null; // their city id, for the currency
+  only?: number[]; // stays: just these places (the phone has the rest)
 };
 
 export async function POST(request: Request) {
@@ -100,13 +101,18 @@ export async function POST(request: Request) {
     const min = Math.max(floor, Math.round(asked.min));
     const max = Math.max(min, Math.round(asked.max));
     const budget = `${min}-${max}`;
-    const found = await withCosts(db, "trip_stays", () => Promise.all(trip.cities.map((c) => findStays(c, { min, max, currency: cur }, trip.who).catch(() => [] as Stay[]))));
-    // A stay already chosen stays chosen while it's still among those found
-    // (opening this step again, or changing another place's area, searches again).
+    // Only the places the phone doesn't already have stays for (it keeps
+    // them an hour; audit, 2 Dec 2026: every visit to this step, or a change
+    // of one place's area, searched every place again, about ₹3 each).
+    const only = Array.isArray(body.only) ? new Set(body.only.filter((n) => Number.isInteger(n))) : null;
+    const found = await withCosts(db, "trip_stays", () => Promise.all(trip.cities.map((c, i) => (only && !only.has(i) ? null : findStays(c, { min, max, currency: cur }, trip.who).catch(() => [] as Stay[])))));
+    // A stay already chosen stays chosen while it's still among those found.
     const stays = Object.fromEntries(
-      found.map((list, i) => {
-        const was = trip.stays?.[String(i)]?.chosen ?? null;
-        return [String(i), { shown: list.map((s) => s.placeId), chosen: was && list.some((s) => s.placeId === was) ? was : null }];
+      trip.cities.map((_, i) => {
+        const list = found[i];
+        const was = trip.stays?.[String(i)] ?? null;
+        if (!list) return [String(i), was ?? { shown: [], chosen: null }];
+        return [String(i), { shown: list.map((s) => s.placeId), chosen: was?.chosen && list.some((s) => s.placeId === was.chosen) ? was.chosen : null }];
       }),
     );
     await save({ hotel_budget: budget, stays });
