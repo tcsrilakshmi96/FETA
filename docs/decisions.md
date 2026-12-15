@@ -379,3 +379,9 @@ Founder: "it shows me near me that time but when I reopen it goes back to all of
 
 ## 4 Dec 2026: Microsoft Clarity, asked on Welcome
 Founder: "is there a better way to monitor the users coming in? … can we like do a heat map". Admin → Usage counts people and the path through Feta but can't show how a screen is used. Microsoft Clarity (free) gives heat maps and recordings. Asked on the last Welcome card, ticked, because the other consents show only after Google sign-in (5 of 178 people), so an unticked or Settings-only choice would record almost no one (founder chose "Welcome card, ticked"). All words are masked so Google content never reaches Microsoft; recordings can't load Feta's photos (they need a signed-in phone), so replays cost nothing.
+
+## 15 Dec 2026: audit decisions
+Founder said yes to the audit's recommendations (nightly audits 30 Nov to 12 Dec):
+- "Help improve Feta" on Welcome is now unticked: India's DPDP Act and EU rules expect people to opt in themselves (audit, 5 Dec). Reverses "Welcome card, ticked" of 4 Dec, so fewer people will be recorded.
+- Typed searches travel to the next screen inside the tab, never in the page address, so Clarity never records them (audit, 5 and 12 Dec).
+- Vegetarian meat-place check: the wider word list (and Notion tags) shipped on 30 Nov stays the whole check; no Gemini call.

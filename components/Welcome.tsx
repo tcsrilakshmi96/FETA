@@ -25,9 +25,10 @@ const SLIDES = [
 export default function Welcome() {
   const [slide, setSlide] = useState(0);
   const [isAdult, setIsAdult] = useState(false);
-  // "Help improve Feta" (founder, 4 Dec 2026): ticked, said plainly, can be
-  // unticked here or later in You → Settings.
-  const [helpOn, setHelpOn] = useState(true);
+  // "Help improve Feta" (founder, 4 Dec 2026): said plainly, and left for
+  // them to tick (founder, 15 Dec 2026, after the audit: India's and EU
+  // privacy rules expect people to opt in themselves); also in You → Settings.
+  const [helpOn, setHelpOn] = useState(false);
   const touchX = useRef<number | null>(null);
   const router = useRouter();
   const toast = useToast();

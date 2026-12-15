@@ -101,7 +101,7 @@ export default function Privacy() {
             GeoNames (geonames.org, CC BY 4.0), kept inside Feta, so choosing a city sends nothing to anyone.
           </li>
           <li>
-            If you leave &quot;Help improve Feta&quot; on (the last welcome card, or You → Settings), Microsoft Clarity
+            If you tick &quot;Help improve Feta&quot; (the last welcome card, or You → Settings), Microsoft Clarity
             records where you tap and scroll, to show us which screens confuse people. Every word on screen is hidden
             from it, it never gets your name or email, and Microsoft keeps it for about 30 days. Switch it off any time.
           </li>
