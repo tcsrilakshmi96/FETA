@@ -301,7 +301,9 @@ export const LIBRARY_BUDGET_INR = Number(process.env.LIBRARY_BUDGET_INR ?? 1500)
 
 export async function librarySpentToday(db: SupabaseClient): Promise<number> {
   const { data, error } = await db.rpc("library_spend_today_inr");
-  return error ? 0 : Number(data ?? 0);
+  // Can't be read: counted as spent, so nothing more is spent (audit, 6 Dec
+  // 2026; every other limit refuses the same way).
+  return error ? Infinity : Number(data ?? 0);
 }
 
 // Shared things only Feta's server writes (backend audit, 23 Nov 2026;
