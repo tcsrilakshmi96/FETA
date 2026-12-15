@@ -455,11 +455,13 @@ export default function Lists() {
                           type="button"
                           className={styles.planRemove}
                           aria-label="Remove this plan"
-                          onClick={() => {
-                            cancelPlan(c.plan!.id);
-                            setPlans((all) => all.filter((x) => x.id !== c.plan!.id));
+                          onClick={async () => {
+                            const id = c.plan!.id;
+                            // Said only once it's really gone (audit, 8 Dec 2026: "Plan removed" showed even when it failed).
+                            if (!(await cancelPlan(id))) return toast("Couldn't remove the plan just now. Try again.");
+                            setPlans((all) => all.filter((x) => x.id !== id));
                             // Its shared links stop too, so they don't come back as cards of their own.
-                            setShares((all) => all.filter((x) => x.planId !== c.plan!.id));
+                            setShares((all) => all.filter((x) => x.planId !== id));
                             toast("Plan removed");
                           }}
                         >
