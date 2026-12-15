@@ -579,7 +579,10 @@ async function showStored(
   );
   // Her Notion places come back from their own facts; the rest are checked live.
   const fromData = await listPlacesById(ctx.db, placeStored.map((s) => s.placeId), ctx.city).catch(() => new Map<string, Place>());
-  const live = await Promise.all(placeStored.map((s) => (fromData.has(s.placeId) ? withGoogleHours(fromData.get(s.placeId)!, ctx.needsDiet) : placeDetails(s.placeId, ctx.needsDiet))));
+  // Google's hours for at most 6 of them, as when the list was made (audit,
+  // 1 and 2 Dec 2026; founder's yes, 15 Dec 2026): the rest show "Hours not available".
+  const askHours = new Set(placeStored.map((s) => s.placeId).filter((id) => fromData.get(id)?.feta?.hoursUnknown).slice(0, HOURS_LOOKUPS));
+  const live = await Promise.all(placeStored.map((s) => (fromData.has(s.placeId) ? (askHours.has(s.placeId) ? withGoogleHours(fromData.get(s.placeId)!, ctx.needsDiet) : fromData.get(s.placeId)!) : placeDetails(s.placeId, ctx.needsDiet))));
   const places = live.filter((p): p is Place => !!p);
   // A bar or café shown as a thing to do (karaoke, a rooftop) was checked
   // against what they asked for when it was chosen.
