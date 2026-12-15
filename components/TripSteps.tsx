@@ -31,7 +31,14 @@ function keptStays(id: string, trip: Trip): (Stay[] | null)[] | null {
   try {
     const k = JSON.parse(sessionStorage.getItem(STAYS_KEY + id) ?? "null") as KeptStays | null;
     if (!k || Date.now() - k.at > STAYS_MS || k.budget !== (trip.hotel_budget ?? null)) return null;
-    return trip.cities.map((c, i) => (k.places[i] && k.places[i].name === c.name && k.places[i].base === (c.base ?? null) ? k.places[i].stays : null));
+    // Only while the trip itself still lists those stays: a route change
+    // (nights, a stop, the chat) clears them on the trip, and a stay chosen
+    // from the phone's copy alone would then never be kept.
+    const same = (i: number, stays: Stay[]) => {
+      const shown = trip.stays?.[String(i)]?.shown ?? [];
+      return shown.length === stays.length && stays.every((s) => shown.includes(s.placeId));
+    };
+    return trip.cities.map((c, i) => (k.places[i] && k.places[i].name === c.name && k.places[i].base === (c.base ?? null) && same(i, k.places[i].stays) ? k.places[i].stays : null));
   } catch {
     return null;
   }
