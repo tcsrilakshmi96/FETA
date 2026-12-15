@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { loadOrigin, type Origin } from "@/lib/origin";
 import { guessSearch, recentSearches, rememberSearch } from "@/lib/search";
 import styles from "./Search.module.css";
+import { passTyped } from "@/lib/typed";
 
 // Search (founder, 23 Nov 2026), opened from the round button on Home. One
 // box: a piece of clothing leads with brands in their country, anything
@@ -37,11 +38,11 @@ export default function Search() {
   const place = (text: string) => {
     rememberSearch(text);
     const g = guessSearch(text);
-    router.push(`/picks?q=${encodeURIComponent(text)}&c=${g.category}`);
+    router.push(`/picks?t=${passTyped(text)}&c=${g.category}`);
   };
   const piece = (text: string) => {
     rememberSearch(text);
-    router.push(`/style/brands?q=${encodeURIComponent(text)}`);
+    router.push(`/style/brands?t=${passTyped(text)}`);
   };
   const go = (text: string) => (guessSearch(text).clothes ? piece(text) : place(text));
 

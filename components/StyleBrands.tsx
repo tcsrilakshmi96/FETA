@@ -14,6 +14,7 @@ import { formatMoney } from "@/lib/currency";
 import { brandTags, brandsFor, findMoreBrands, loadLovedBrands, loadStyleProfile, loveBrand, rankForMe, recommendSetting, researchCountry, saveStyleProfile, savedBrandIds, setRecommendBrands, setTagVote, toggleSavedBrand, type BrandCard, type LovedBrand, type StyleProfile } from "@/lib/style-client";
 import k from "./StyleLook.module.css";
 import s from "./StyleScreens.module.css";
+import { typedFrom } from "@/lib/typed";
 
 // Brand discovery (founder, 20–23 Nov 2026, docs/style-spec.md). "For you"
 // mixes all their styles: ★ Feta Picks, then brands people with their taste
@@ -23,7 +24,7 @@ import s from "./StyleScreens.module.css";
 // "Your usuals" at the top, and the first ♥ asks once whether to recommend
 // them to people with a similar taste. Saving one to try later is separate.
 // From a piece of a look (?piece=…&style=…): brands for that look's style,
-// with ‹ Back to your look. Search (?q=…, or the box under the heading;
+// with ‹ Back to your look. Search (?t=…, the words kept in the tab, or the box under the heading;
 // founder, 23 Nov 2026): brands in their country, in any style and within
 // their budget, whose research notes or name say they make that piece
 // (piecesMatch, free), each linking to its own store searched for it.
@@ -56,7 +57,7 @@ export default function StyleBrands() {
       const q = new URLSearchParams(window.location.search);
       const asked = q.get("style");
       setPiece(q.get("piece"));
-      askedQ.current = q.get("q")?.trim().slice(0, 80) || null;
+      askedQ.current = typedFrom(q)?.trim().slice(0, 80) || null;
       if (askedQ.current) setTyped(askedQ.current);
       setTab(asked && p.styles.includes(asked) ? asked : FOR_YOU);
       // Ordered for them by Feta, with a line on why.

@@ -28,6 +28,7 @@ import type { Category, Pick, When } from "@/lib/picks-client";
 import { leaveLists, morePicks, openList, outOfDate, putBack, reloadList, savedOn, searchKey, shown, slotKey, tweakList, undoTweaks, unsaveOn, usePicks } from "@/lib/picks-store";
 import styles from "./Picks.module.css";
 import { isNew, markSeen } from "@/lib/seen";
+import { typedFrom } from "@/lib/typed";
 
 const CATEGORY_KEY = "feta.category";
 // Not my vibe (founder, 18 Nov 2026, mock-up https://claude.ai/artifact/NxTQsfZQQQk63TYVz5BcF5):
@@ -105,7 +106,7 @@ export default function Picks() {
   const [whereOpen, setWhereOpen] = useState(false);
   const [when, setWhen] = useState<When>("tonight");
   const [category, setCategory] = useState<Category>("food_drinks");
-  // A search from the Search screen (/picks?q=…): the same list, for just
+  // A search from the Search screen (/picks?t=…, the words kept in the tab, lib/typed.ts): the same list, for just
   // what they typed; no Tweak, Plan my evening or taste box (founder, 23 Nov 2026).
   const [search, setSearch] = useState<string | null>(null);
   // Every list is held by the picks store, shared with Home (founder, 25
@@ -153,7 +154,7 @@ export default function Picks() {
     // left (testers: Food & drinks kept opening Things to do).
     const params = new URLSearchParams(window.location.search);
     setWhen(params.get("w") === "weekend" ? "weekend" : "tonight");
-    setSearch(params.get("q")?.trim().slice(0, 80) || null);
+    setSearch(typedFrom(params)?.trim().slice(0, 80) || null);
     let c = params.get("c");
     try {
       c ??= localStorage.getItem(CATEGORY_KEY);
