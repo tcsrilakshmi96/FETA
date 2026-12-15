@@ -202,6 +202,7 @@ async function loadChat(): Promise<{ messages: ChatMessage[]; trip: string | nul
       ...(x.options ? { options: x.options } : {}),
       weekend: x.weekend ?? null,
       ...(x.outfit ? { outfit: x.outfit, brands: x.brands ?? [] } : {}),
+      ...(x.planTrip?.place ? { planTrip: { place: String(x.planTrip.place).slice(0, 60) } } : {}),
     };
     return { id: nextId++, role: "assistant", text: replyText(reply, x.picks?.length ?? 0), reply, ...(places ? { earlier: places } : {}), tripId: x.trip_id ?? null };
   });

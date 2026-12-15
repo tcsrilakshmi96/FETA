@@ -558,6 +558,8 @@ Write only plain words in "reply": never tags, code or tool calls; to look somet
         ...(explained ? { why: true } : {}),
         ...(options.length && !searches.length && !tripId ? { options } : {}),
         ...(tripId ? { trip_id: tripId } : {}),
+        // Its "Plan it in Plan a trip" button comes back when Ask is opened again (audit, 3 Dec 2026).
+        ...(planTrip ? { planTrip } : {}),
         ...(itinerary
           ? { itinerary: { title: itinerary.title, days: itinerary.days.map((d) => ({ label: d.label, stops: d.stops.map((st) => ({ time: st.time, slot: st.slot, placeId: st.pick.placeId, kind: st.pick.kind, because: st.pick.because })) })) } }
           : {}),
