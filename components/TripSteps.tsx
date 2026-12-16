@@ -198,7 +198,8 @@ export default function TripSteps({ id, step, onStop }: { id: string; step: Trip
             </div>
           </>
         )}
-        {stays === null && !notice ? (
+        {/* Still searching for this place (also while one place's area is found again). */}
+        {!stays?.[city] && !notice ? (
           <div style={{ marginTop: 18 }}>
             <WaitFun kind="areas" compact />
           </div>
