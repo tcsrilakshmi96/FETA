@@ -39,9 +39,12 @@ export default function TripRoute({ id }: { id: string }) {
     setCities(next);
   };
 
+  // Saving the route works out its stays, travel and days again, so an
+  // unchanged route (back from Where to stay, then Looks good) isn't saved:
+  // it keeps the stays chosen and the days planned (audit, 17 Dec 2026).
   async function save() {
     setSaving(true);
-    await tripAction({ id, action: "save", cities });
+    if (JSON.stringify(cities) !== JSON.stringify(trip?.cities ?? [])) await tripAction({ id, action: "save", cities });
     router.push(`/trip/${id}?step=stays`);
   }
 
