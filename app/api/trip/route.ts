@@ -107,10 +107,14 @@ export async function POST(request: Request) {
     const only = Array.isArray(body.only) ? new Set(body.only.filter((n) => Number.isInteger(n))) : null;
     const found = await withCosts(db, "trip_stays", () => Promise.all(trip.cities.map((c, i) => (only && !only.has(i) ? null : findStays(c, { min, max, currency: cur }, trip.who).catch(() => [] as Stay[])))));
     // A stay already chosen stays chosen while it's still among those found.
+    // Read again after the search: a stay chosen for another place while
+    // this one searched is kept, not overwritten (audit, 17 Dec 2026).
+    const { data: now } = await db.from("trips").select("stays").eq("id", trip.id).maybeSingle<Pick<Trip, "stays">>();
+    const before = now?.stays ?? trip.stays ?? {};
     const stays = Object.fromEntries(
       trip.cities.map((_, i) => {
         const list = found[i];
-        const was = trip.stays?.[String(i)] ?? null;
+        const was = before[String(i)] ?? null;
         if (!list) return [String(i), was ?? { shown: [], chosen: null }];
         return [String(i), { shown: list.map((s) => s.placeId), chosen: was?.chosen && list.some((s) => s.placeId === was.chosen) ? was.chosen : null }];
       }),
