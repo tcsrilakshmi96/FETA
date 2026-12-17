@@ -31,7 +31,10 @@ function keptStays(id: string, trip: Trip): (Stay[] | null)[] | null {
   try {
     const k = JSON.parse(sessionStorage.getItem(STAYS_KEY + id) ?? "null") as KeptStays | null;
     if (!k || Date.now() - k.at > STAYS_MS || k.budget !== (trip.hotel_budget ?? null)) return null;
-    return trip.cities.map((c, i) => (k.places[i] && k.places[i].name === c.name && k.places[i].base === (c.base ?? null) ? k.places[i].stays : null));
+    // Only while the trip still has that place's stays too: a changed route
+    // (the route step, the trip's chat) clears them there, and Choose is
+    // accepted only for a stay the trip found (audit, 17 Dec 2026).
+    return trip.cities.map((c, i) => (k.places[i] && trip.stays?.[String(i)] && k.places[i].name === c.name && k.places[i].base === (c.base ?? null) ? k.places[i].stays : null));
   } catch {
     return null;
   }
