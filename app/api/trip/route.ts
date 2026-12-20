@@ -1,5 +1,5 @@
 import { cityById } from "@/lib/server/cities";
-import { limitNoticeHere, overBudget, withCosts } from "@/lib/server/costs";
+import { askIs, limitNoticeHere, overBudget, withCosts } from "@/lib/server/costs";
 import { userDb, userIdFor } from "@/lib/server/taste";
 import { parseRange, stayRange } from "@/lib/stay-budget";
 import { cleanRoute, estimateTransport, tripTitle, findStays, planCityDays, type SavedDay, type Stay, type Trip } from "@/lib/server/trip";
@@ -63,7 +63,7 @@ export async function POST(request: Request) {
   // A stop swapped, removed or added on a day (founder, 1 Dec 2026).
   if (body.action === "edit" && city && /^\d{4}-\d{2}-\d{2}$/.test(body.date ?? "") && ["remove", "swap", "add"].includes(body.op ?? "")) {
     const wish = typeof body.wish === "string" ? body.wish.trim().slice(0, 80) : undefined;
-    const r = await withCosts(db, "trip_edit", () => editStop(token, trip, { index, date: body.date!, op: body.op!, stop: Number.isInteger(body.stop) ? body.stop : undefined, wish, near: Number.isFinite(body.hotel?.lat) && Number.isFinite(body.hotel?.lng) ? { lat: body.hotel!.lat!, lng: body.hotel!.lng! } : null })).catch((error) => {
+    const r = await withCosts(db, "trip_edit", () => (askIs({ key: [trip.id, index, body.date, body.op, body.stop ?? null, wish ?? ""], label: `trip day · ${body.op}` }), editStop(token, trip, { index, date: body.date!, op: body.op!, stop: Number.isInteger(body.stop) ? body.stop : undefined, wish, near: Number.isFinite(body.hotel?.lat) && Number.isFinite(body.hotel?.lng) ? { lat: body.hotel!.lat!, lng: body.hotel!.lng! } : null }))).catch((error) => {
       console.error(error);
       return null;
     });
@@ -74,7 +74,7 @@ export async function POST(request: Request) {
 
   // The chat inside the trip, like Mindtrip: what they ask changes the plan.
   if (body.action === "chat" && typeof body.message === "string" && body.message.trim()) {
-    const r = await withCosts(db, "trip_chat", () => tripChat(token, trip, body.message!.trim())).catch((error) => {
+    const r = await withCosts(db, "trip_chat", () => (askIs({ key: [trip.id, body.message!.trim()], label: "trip chat" }), tripChat(token, trip, body.message!.trim()))).catch((error) => {
       console.error(error);
       return null;
     });
@@ -84,7 +84,7 @@ export async function POST(request: Request) {
   }
 
   if (body.action === "transport") {
-    const transport = await withCosts(db, "trip_transport", () => estimateTransport(trip, cityById(body.home ?? null))).catch((error) => {
+    const transport = await withCosts(db, "trip_transport", () => (askIs({ key: [trip.id, trip.cities.map((c) => [c.name, c.nights])], label: "trip travel" }), estimateTransport(trip, cityById(body.home ?? null)))).catch((error) => {
       console.error(error);
       return null;
     });
@@ -105,7 +105,7 @@ export async function POST(request: Request) {
     // them an hour; audit, 2 Dec 2026: every visit to this step, or a change
     // of one place's area, searched every place again, about ₹3 each).
     const only = Array.isArray(body.only) ? new Set(body.only.filter((n) => Number.isInteger(n))) : null;
-    const found = await withCosts(db, "trip_stays", () => Promise.all(trip.cities.map((c, i) => (only && !only.has(i) ? null : findStays(c, { min, max, currency: cur }, trip.who).catch(() => [] as Stay[])))));
+    const found = await withCosts(db, "trip_stays", () => (askIs({ key: [trip.id, budget, only ? [...only].sort() : null], label: `trip stays · ${only ? only.size : trip.cities.length} places` }), Promise.all(trip.cities.map((c, i) => (only && !only.has(i) ? null : findStays(c, { min, max, currency: cur }, trip.who).catch(() => [] as Stay[]))))));
     // A stay already chosen stays chosen while it's still among those found.
     const stays = Object.fromEntries(
       trip.cities.map((_, i) => {
@@ -144,7 +144,7 @@ export async function POST(request: Request) {
   if (body.action === "days" && city) {
     const fromDay = Math.max(0, Math.min(city.nights - 1, Math.round(Number(body.fromDay) || 0)));
     const hotel = Number.isFinite(body.hotel?.lat) && Number.isFinite(body.hotel?.lng) ? { lat: body.hotel!.lat!, lng: body.hotel!.lng! } : null;
-    const result = await withCosts(db, "trip_days", () => planCityDays({ token, trip, index, fromDay, hotel })).catch((error) => {
+    const result = await withCosts(db, "trip_days", () => (askIs({ key: [trip.id, index, fromDay, hotel ? [hotel.lat.toFixed(3), hotel.lng.toFixed(3)] : null], label: "trip days" }), planCityDays({ token, trip, index, fromDay, hotel }))).catch((error) => {
       // A Google hiccup says so instead of breaking the card (audit, 24 Nov 2026).
       console.error(error);
       return null;
