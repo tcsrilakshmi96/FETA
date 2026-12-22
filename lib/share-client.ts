@@ -54,9 +54,12 @@ export async function stopSharing(slugs: string[]) {
 // its shared links stop, so friends who open them see it's called off, and
 // the plan leaves Saved → Plans.
 export async function cancelPlan(planId: string) {
-  const { data } = await supabase().from("shares").select("slug").eq("plan_id", planId);
+  // The plan goes only once its links have stopped: deleting it first would
+  // leave a live link with no plan, still showing friends a plan that's on.
+  const { data, error: readError } = await supabase().from("shares").select("slug").eq("plan_id", planId);
+  if (readError) return false;
   const slugs = (data ?? []).map((s) => s.slug as string);
-  if (slugs.length) await stopSharing(slugs);
+  if (slugs.length && !(await stopSharing(slugs))) return false;
   const { error } = await supabase().from("saved_plans").delete().eq("id", planId);
   if (error) console.error("Cancelling a plan failed", error.message);
   return !error;
