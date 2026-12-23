@@ -794,8 +794,11 @@ export async function loadLovedBrands(): Promise<LovedBrand[]> {
 export async function loveBrand(id: string, on: boolean, opts: { recommend?: boolean; country?: string; note?: string } = {}) {
   const userId = await currentUserId();
   if (!userId) return;
+  // With no answer given here (Saved → Brands' Love it), it follows what they
+  // already chose, so "Keep them to me" is never undone by one more brand.
+  const recommend = on ? (opts.recommend ?? (await recommendSetting()) ?? true) : false;
   const db = supabase().from("loved_brands");
-  const { error } = on ? await db.upsert({ user_id: userId, brand_id: id, recommend: opts.recommend ?? true, country: opts.country ?? null, ...(opts.note !== undefined ? { note: opts.note } : {}) }) : await db.delete().eq("brand_id", id);
+  const { error } = on ? await db.upsert({ user_id: userId, brand_id: id, recommend, country: opts.country ?? null, ...(opts.note !== undefined ? { note: opts.note } : {}) }) : await db.delete().eq("brand_id", id);
   if (error) console.error("Saving loved brand failed", error.message);
 }
 
