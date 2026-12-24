@@ -1,4 +1,4 @@
-import { carriesLink } from "@/lib/event-links";
+import { carriesLink, trustedEventLink } from "@/lib/event-links";
 // What code checks in Ask Feta's answers (app/api/ask/route.ts): only the
 // things the chat model kept getting wrong. Kept apart so the quality check
 // (npm run eval) can test them without calling the model.
@@ -104,8 +104,10 @@ export function safeWebLink(url: unknown): string | null {
 }
 
 // The sources shown under a chat reply: only pages the model says it used
-// that its web search really read (never a link it made up), safe ones, at
-// most 4, each with the site's name.
+// that its web search really read (never a link it made up), safe ones on a
+// site Feta trusts (her guides, the known ticket and listing sites,
+// Instagram, Google; `trustedEventLink`, as share pages; founder, 24 Dec
+// 2026: "trusted sites only"), at most 4, each with the site's name.
 export function webSources(cited: unknown, read: { url: string; title?: string }[]): { url: string; site: string }[] {
   const key = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, "").replace(/[/#?]+$/, "").toLowerCase();
   const pages = new Map(read.map((r) => [key(r.url), r.url]));
@@ -113,7 +115,7 @@ export function webSources(cited: unknown, read: { url: string; title?: string }
   for (const c of Array.isArray(cited) ? cited : []) {
     const page = typeof c === "string" ? pages.get(key(c)) : undefined;
     const url = page ? safeWebLink(page) : null;
-    if (!url || out.some((o) => o.url === url)) continue;
+    if (!url || !trustedEventLink(url) || out.some((o) => o.url === url)) continue;
     out.push({ url, site: new URL(url).hostname.replace(/^www\./, "") });
     if (out.length === 4) break;
   }
