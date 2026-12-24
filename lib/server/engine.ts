@@ -720,14 +720,19 @@ async function eventPicks(ctx: {
     : [];
 
   stamp("events: web searches and guides done");
-  // Taking turns across what they're into, so one kind doesn't fill the set.
-  const lists = [...fromNotion, ...fromGuides, ...searches]
+  // Taking turns across what they're into, so one kind doesn't fill the set:
+  // each kind's events from every source (her events, then guides, then the
+  // web) are one list, and the kinds take turns (testers, 23 Dec 2026: "it's
+  // only searching a particular interest"; turns were by source, so the kind
+  // with the most sources came up three times a round).
+  const bySource = [...fromNotion, ...fromGuides, ...searches]
     .filter((s) => s.searchHtml || ("feed" in s && s.feed))
     .map((s) =>
       s.events
         .filter((e) => eventPasses(e, { when: s.span, timeZone: city.timeZone, maxSpend }) && !ctx.exclude.has(`event:${e.url}`))
         .map((e) => ({ e, intent: s.intent, span: s.span, searchHtml: s.searchHtml })),
     );
+  const lists = kinds.map((k) => bySource.filter((l) => l[0]?.intent === k).flat());
   const seen = new Set<string>();
   const turns: { e: FoundEvent; intent: Intent | null; span: EventSpan; searchHtml: string }[] = [];
   for (let round = 0; lists.some((l) => l.length > round); round++) {
