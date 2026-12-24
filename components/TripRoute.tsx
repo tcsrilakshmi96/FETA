@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import PickPhoto from "@/components/PickPhoto";
 import { TripProgress } from "@/components/TripStart";
 import { TripChat, TripTop } from "@/components/TripSteps";
 import { loadTrip, tripAction, type Trip } from "@/lib/trip-client";
@@ -21,12 +22,26 @@ export default function TripRoute({ id }: { id: string }) {
   const [adding, setAdding] = useState(false);
   const [newStop, setNewStop] = useState("");
   const [saving, setSaving] = useState(false);
+  // A photo for each stop, by its name (so it follows the stop when moved):
+  // a signed reference to the stop's place on Google Maps, whose photo is
+  // fetched once it's on screen (testers, 23 Dec 2026).
+  const [photos, setPhotos] = useState<Record<string, string>>({});
 
   useEffect(() => {
+    let live = true;
     loadTrip(id).then((t) => {
+      if (!live) return;
       setTrip(t);
       setCities(t?.cities ?? []);
+      if (!t?.cities.length) return;
+      tripAction<{ photos: (string | null)[] }>({ id, action: "photos" }).then((r) => {
+        if (!live || !r?.photos) return;
+        setPhotos(Object.fromEntries(t.cities.flatMap((c, i) => (r.photos[i] ? [[c.name, r.photos[i]!]] : []))));
+      });
     });
+    return () => {
+      live = false;
+    };
   }, [id]);
 
   const nights = cities.reduce((n, c) => n + c.nights, 0);
@@ -71,11 +86,31 @@ export default function TripRoute({ id }: { id: string }) {
       <p className={setup.sub}>Change the nights or the order. Your stays and days are planned from here.</p>
       {cities.map((c, i) => (
         <div key={`${c.name}${i}`} className={styles.leg}>
+          {photos[c.name] && (
+            <span className={styles.legPic}>
+              <PickPhoto photo={{ uri: "", ref: photos[c.name], credit: "" }} creditClass={styles.picCredit} />
+            </span>
+          )}
           <span className={styles.legNo}>{i + 1}</span>
           <div>
             <b>{c.name}</b>
-            {c.base && <small>Staying in {c.base}</small>}
+            {c.focus && <small className={styles.legFor}>For: {c.focus}</small>}
             {c.story && <small>{c.story}</small>}
+            {/* Where to stay there and why (already planned with the route, never shown before; testers, 23 Dec 2026). */}
+            {(c.areas ?? []).length > 0 ? (
+              <ul className={styles.areaList}>
+                {(c.areas ?? []).map((a) => (
+                  <li key={a.name}>
+                    <b>
+                      {a.name}
+                      {c.base === a.name ? " ✓" : ""}
+                    </b>
+                    {a.why ? ` · ${a.why}` : ""}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {c.base && !(c.areas ?? []).some((a) => a.name === c.base) && <small>Staying in {c.base}</small>}
             <span className={styles.stopActs}>
               {i > 0 && (
                 <button type="button" aria-label={`Move ${c.name} earlier`} onClick={() => move(i, -1)}>

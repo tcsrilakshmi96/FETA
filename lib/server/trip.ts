@@ -4,7 +4,7 @@ import { cityAt, searchCities } from "@/lib/server/cities";
 import type { Itinerary } from "@/lib/server/itinerary";
 import { planDays } from "@/lib/server/plan-days";
 import { bestPhoto, findDestination, placeLocation, searchPlaces, type Place } from "@/lib/server/places";
-import { photoRef } from "@/lib/server/photo-ref";
+import { photoRef, placePhotoRef } from "@/lib/server/photo-ref";
 import { brandOf, type Pick } from "@/lib/server/picks";
 import { FAKE } from "@/lib/server/fake-places";
 import { askGemini } from "@/lib/server/taste-reader";
@@ -20,8 +20,11 @@ import { stayKind } from "@/lib/stay-budget";
 // suggested with the route; base: the one they chose, so stays and day
 // plans are searched there, not at the map's centre of "Goa" (tester, 26 Nov
 // 2026: North Goa plans landed in Panjim). Names only, Feta's own words.
+// placeId: the stop on Google Maps, looked up once and kept (place IDs are
+// what Feta may store), so its photo shows on the route (testers, 23 Dec
+// 2026: "I am not really knowing the places it's putting together").
 export type TripArea = { name: string; why: string };
-export type TripCity = { name: string; country: string; cityId: string | null; nights: number; story: string; focus: string; areas?: TripArea[]; base?: string | null };
+export type TripCity = { name: string; country: string; cityId: string | null; nights: number; story: string; focus: string; areas?: TripArea[]; base?: string | null; placeId?: string | null };
 export type TripLeg = { from: string; to: string; mode: "train" | "flight" | "bus" | "ferry" | "car"; minutes: number; cost: number; note?: string };
 export type TripTransport = { legs: TripLeg[]; trains: number; flights: number; tip: string; currency: string };
 export type Stay = {
@@ -53,7 +56,7 @@ export type Trip = {
 };
 
 // What Venice returns for a route.
-export type RouteIn = { title?: string; start?: string | null; who?: string; cities?: { name?: string; country?: string; nights?: number; story?: string; focus?: string; areas?: { name?: string; why?: string }[]; base?: string | null }[] };
+export type RouteIn = { title?: string; start?: string | null; who?: string; cities?: { name?: string; country?: string; nights?: number; story?: string; focus?: string; areas?: { name?: string; why?: string }[]; base?: string | null; placeId?: string | null }[] };
 
 // Cities as Feta knows them (its own GeoNames list), so stays and day plans
 // can find them. A city Feta doesn't know keeps its name and is chat-only.
@@ -76,6 +79,7 @@ export function cleanRoute(route: RouteIn) {
           .slice(0, 4)
           .map((a) => ({ name: String(a.name).trim().slice(0, 40), why: String(a.why ?? "").trim().slice(0, 80) })),
         base: typeof c.base === "string" && c.base.trim() ? c.base.trim().slice(0, 40) : null,
+        ...(typeof c.placeId === "string" && /^[A-Za-z0-9_-]{10,300}$/.test(c.placeId) ? { placeId: c.placeId } : {}),
       };
     });
   const start = /^\d{4}-\d{2}-\d{2}$/.test(route.start ?? "") ? route.start! : null;
@@ -154,6 +158,22 @@ export async function cityPoint(c: TripCity): Promise<{ lat: number; lng: number
   const found = await findDestination(`${c.name}, ${c.country}`);
   const city = found ? cityAt(found) : match ?? null;
   return found && city ? { lat: found.lat, lng: found.lng, city } : match ? { lat: match.lat, lng: match.lng, city: match } : null;
+}
+
+// A photo for each stop on the route (testers, 23 Dec 2026): the stop's
+// place ID is looked up once (about ₹3, the same search as cityPoint's) and
+// kept on the trip; the phone gets a signed reference to that place's photo,
+// fetched only when it's on screen (about ₹1, /api/photo). No photo address
+// or picture is stored. Test mode spends nothing and shows none.
+export async function stopPhotos(trip: Trip, lookUp: boolean): Promise<{ cities: TripCity[]; photos: (string | null)[] }> {
+  const cities = await Promise.all(
+    trip.cities.map(async (c) => {
+      if (c.placeId || !lookUp || FAKE) return c;
+      const found = await findDestination(`${c.name}, ${c.country}`).catch(() => null);
+      return found?.id ? { ...c, placeId: found.id } : c;
+    }),
+  );
+  return { cities, photos: cities.map((c) => (c.placeId ? placePhotoRef(c.placeId) : null)) };
 }
 
 function toStay(p: Place, city: City): Stay {

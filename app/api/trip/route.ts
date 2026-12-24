@@ -2,7 +2,7 @@ import { cityById } from "@/lib/server/cities";
 import { limitNoticeHere, overBudget, withCosts } from "@/lib/server/costs";
 import { userDb, userIdFor } from "@/lib/server/taste";
 import { parseRange, stayRange } from "@/lib/stay-budget";
-import { cleanRoute, estimateTransport, tripTitle, findStays, planCityDays, type SavedDay, type Stay, type Trip } from "@/lib/server/trip";
+import { cleanRoute, estimateTransport, tripTitle, findStays, planCityDays, stopPhotos, type SavedDay, type Stay, type Trip } from "@/lib/server/trip";
 import { editStop, tripChat } from "@/lib/server/trip-edit";
 
 // Search, AI and photos can take a while; the default cut-off is shorter.
@@ -13,7 +13,7 @@ export const maxDuration = 300; // background work started here (a city's guide 
 // for a budget), choose (a hotel), days (day plans for one city).
 type Body = {
   id?: string;
-  action?: "save" | "transport" | "stays" | "choose" | "days" | "base" | "edit" | "chat";
+  action?: "save" | "transport" | "stays" | "choose" | "days" | "base" | "edit" | "chat" | "photos";
   date?: string; // edit: the day
   op?: "remove" | "swap" | "add"; // edit: what to do with a stop
   stop?: number; // edit: which stop on the day
@@ -49,11 +49,26 @@ export async function POST(request: Request) {
   if (body.action === "save") {
     // Edited on the phone: the cities they kept, in their order, with their
     // nights. Getting around and hotels are worked out again after a change.
-    const kept = cleanRoute({ cities: (body.cities ?? []).map((c) => ({ name: c.name, country: c.country, nights: c.nights, story: c.story, focus: c.focus, areas: c.areas, base: c.base })) }).cities;
+    // A stop keeps its place on the map (and so its photo) while its name is the same.
+    const known = new Map(trip.cities.filter((c) => c.placeId).map((c) => [c.name.toLowerCase(), c.placeId]));
+    const kept = cleanRoute({ cities: (body.cities ?? []).map((c) => ({ name: c.name, country: c.country, nights: c.nights, story: c.story, focus: c.focus, areas: c.areas, base: c.base, placeId: known.get(String(c.name ?? "").toLowerCase()) ?? null })) }).cities;
     // "7 nights in Japan" follows the nights they kept.
     const title = tripTitle(trip.title, kept);
     await save({ title, cities: kept, transport: null, stays: {}, days: {} });
     return Response.json({ trip: { ...trip, title, cities: kept, transport: null, stays: {}, days: {} } });
+  }
+
+  // A photo for each stop on the route: stops not yet on the map are looked
+  // up once and kept (about ₹3 each); past today's limit, only those already known.
+  if (body.action === "photos") {
+    const lookUp = !(await overBudget(db));
+    const r = await withCosts(db, "trip_photos", () => stopPhotos(trip, lookUp)).catch((error) => {
+      console.error(error);
+      return null;
+    });
+    if (!r) return Response.json({ photos: [] });
+    if (r.cities.some((c, i) => c.placeId !== trip.cities[i].placeId)) await save({ cities: r.cities });
+    return Response.json({ photos: r.photos });
   }
 
   // Getting around, hotels and changes to a day cost money too: today's

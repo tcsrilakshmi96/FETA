@@ -939,6 +939,9 @@ async function main() {
     tripStart(null, "Asia/Kolkata", new Date("2026-11-27T10:00:00Z")) !== "2026-12-04" && "a trip with no dates starts today, not a typical week from next week",
     tripStart("2027-01-10", "Asia/Kolkata", new Date("2026-11-27T10:00:00Z")) !== "2027-01-10" && "a trip's own start date isn't kept",
     cleanRoute({ cities: [{ name: "Goa", nights: 4, areas: [{ name: "North Goa", why: "beaches and nightlife" }, { name: "South Goa", why: "quiet" }], base: "Anjuna" }] }).cities[0].base !== "Anjuna" && "the area chosen to stay in is lost from the route",
+    // A stop keeps its place on the map, so its photo shows on the route (testers, 23 Dec 2026); nothing else is kept as one.
+    cleanRoute({ cities: [{ name: "Kochi", nights: 2, placeId: "ChIJv8a-SlENCDsRkkGEpcqC1Qs" }] }).cities[0].placeId !== "ChIJv8a-SlENCDsRkkGEpcqC1Qs" && "a route stop loses its place on the map",
+    "placeId" in cleanRoute({ cities: [{ name: "Kochi", nights: 2, placeId: "https://example.com/x y" }] }).cities[0] && "a route stop keeps something that isn't a place ID",
   ].filter(Boolean);
   if (dayFails.length) {
     failed++;

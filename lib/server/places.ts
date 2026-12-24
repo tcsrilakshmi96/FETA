@@ -202,18 +202,20 @@ export async function photoUri(photoName: string): Promise<string | null> {
 }
 
 // Where a trip destination is ("Goa", "Tokyo"): location and country code.
-export async function findDestination(name: string): Promise<{ name: string; lat: number; lng: number; country: string } | null> {
+// Its place ID comes in the same call (no extra cost), so a trip stop can keep
+// it and show its photo later (place IDs are the one thing Feta stores).
+export async function findDestination(name: string): Promise<{ id: string; name: string; lat: number; lng: number; country: string } | null> {
   if (FAKE) return null; // test mode spends nothing (audit, 24 Nov 2026)
   const res = await orNone("places_text_pro", `${BASE}/places:searchText`, {
     method: "POST",
-    headers: headers("places.displayName,places.location,places.addressComponents"),
+    headers: headers("places.id,places.displayName,places.location,places.addressComponents"),
     body: JSON.stringify({ textQuery: name, pageSize: 1, languageCode: "en" }),
   });
   if (!res?.ok) return null;
   const place = ((await res.json()) as { places?: Place[] }).places?.[0];
   if (!place?.location) return null;
   const country = place.addressComponents?.find((c) => c.types?.includes("country"))?.shortText ?? "";
-  return { name: place.displayName?.text ?? name, lat: place.location.latitude, lng: place.location.longitude, country };
+  return { id: place.id, name: place.displayName?.text ?? name, lat: place.location.latitude, lng: place.location.longitude, country };
 }
 
 // "Type a neighbourhood or landmark": suggestions near the city, then the

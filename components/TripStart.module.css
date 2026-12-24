@@ -255,6 +255,57 @@
   background: var(--sheet);
 }
 
+/* A stop's photo on the route, across the top of its card (testers, 23 Dec 2026). */
+.legPic {
+  position: relative;
+  grid-column: 1 / -1;
+  display: block;
+  height: 120px;
+  margin: -4px -6px 2px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: rgba(var(--inkRGB), 0.08);
+}
+
+.legPic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.legPic .picCredit {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font-size: 10.5px;
+}
+
+/* What a stop is for, and where to stay there with why. */
+.legFor {
+  font-weight: 600;
+  color: var(--roseText) !important;
+}
+
+.areaList {
+  display: grid;
+  gap: 2px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: rgba(var(--inkRGB), 0.62);
+}
+
+.areaList b {
+  font-weight: 600;
+  color: var(--ink);
+}
+
 .leg small,
 .stay small,
 .legRow small,
