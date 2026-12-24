@@ -36,6 +36,10 @@ import { execFileSync } from "node:child_process";
 import { anonDb, LimitReached, paidFetch, withCosts } from "@/lib/server/costs";
 import { STYLES, brandPrice, lookProblem, pieceLink, shopLink, tooAlike } from "@/lib/style";
 import { guessSearch, piecesMatch } from "@/lib/search";
+import { cleanReading, isSentence, listFor, readByRules } from "@/lib/search-reading";
+import { readSearch } from "@/lib/server/search-reader";
+import { cityNamed } from "@/lib/server/cities";
+import { originFromCity } from "@/lib/origin";
 import { readSpots } from "@/lib/server/style";
 import { listFit, listServes, TAG_IDS, vibeClash, vibeOf } from "@/lib/server/list-tags";
 import { featuredToCheck } from "@/lib/server/engine";
@@ -1226,10 +1230,43 @@ async function main() {
       !vibeClash({ tags: ["fine dining"] }, vibeOf({ yes: ["hole_in_wall"] })) && "fine dining is a Feta Pick for someone who picked the hole-in-the-wall",
       !vibeClash({ tags: ["night_out", "club"] }, vibeOf({ skipped: ["Too loud and crowded"] })) && "a club is a Feta Pick after Too loud and crowded",
     ].filter(Boolean);
+    // A sentence is read for Where, What, When and Kind (founder, 24 Dec 2026).
+    const arirang = await readSearch("what are the arirang spots in singapore");
+    const chennai = readByRules("what are the cool things happening in chennai");
+    const rooftop = readByRules("rooftop bars in Lisbon tonight");
+    const messy = cleanReading({ where: 7, what: "<b>jazz</b> nights in Porto", when: "someday", kind: "anything", food: "yes", wide: "no" }, "jazz nights");
+    const stripped = cleanReading({ where: "Singapore", what: "arirang spots in Singapore", when: "week", kind: "events", food: false, wide: false }, "x");
+    const foodRead = cleanReading({ where: null, what: "ramen", when: "tonight", kind: "events", food: true, wide: false }, "ramen tonight please");
+    const sg = cityNamed(arirang.where ?? "");
+    const chennaiCity = cityNamed(chennai.where ?? "");
+    const wideList = chennaiCity ? listFor({ reading: chennai, city: chennaiCity }, originFromCity(blr)) : null;
+    const sgList = sg ? listFor({ reading: arirang, city: sg }, originFromCity(blr)) : null;
+    // Typed words never go in a page address (audit, 12 Dec 2026): every
+    // address the search screens build carries only passTyped's random key.
+    const addressLeaks = ["components/Search.tsx", "components/Picks.tsx", "components/ReadAs.tsx"].flatMap((f) =>
+      [...readFileSync(f, "utf8").matchAll(/(?:push|replace|href=\{?)\(?`(\/[^`]*)`/g)].flatMap((m) => [...m[1].matchAll(/\$\{([^}]*)\}/g)].map((x) => x[1]).filter((x) => !/^passTyped\(|^(g\.)?category$|^c$/.test(x.trim())).map((x) => `${f}: ${x}`)),
+    );
+    searchFails.push(
+      ...[
+        sg?.country !== "SG" && "\"arirang spots in singapore\" isn't read as Singapore",
+        !(arirang.kind === "events" || arirang.kind === "both") && "\"arirang spots\" isn't read as events",
+        (!/arirang/i.test(arirang.what) || /singapore/i.test(arirang.what)) && "what's searched for arirang lost the topic or kept the city",
+        arirang.food && "\"arirang spots\" is read as food",
+        (!chennai.wide || chennaiCity?.name !== "Chennai" || chennai.kind !== "events") && "\"cool things happening in chennai\" isn't a wide ask for what's on in Chennai",
+        (wideList?.typed !== null || wideList?.origin.source !== "city" || wideList.origin.city.name !== "Chennai") && "a wide ask doesn't use their own interests (the city's everyday list)",
+        (sgList?.origin.source !== "city" || sgList.origin.city.country !== "SG" || !sgList.typed?.week || sgList.typed.text !== arirang.what) && "a sentence about another city doesn't search anywhere in it, this week",
+        (rooftop.when !== "tonight" || !rooftop.food || rooftop.kind !== "places" || !/rooftop bars/i.test(rooftop.what)) && "\"rooftop bars in Lisbon tonight\" isn't food tonight",
+        (messy.where !== null || messy.when !== "week" || messy.kind !== "both" || messy.food || messy.wide || /[<>]/.test(messy.what) || /porto/i.test(messy.what) === false) && "the reader's answer isn't cleaned (unknown values kept or markup let through)",
+        stripped.what !== "arirang spots" && "the city stays in what's searched for",
+        foodRead.kind !== "places" && "a place to eat is searched as events",
+        (isSentence("coffee") || isSentence("rooftop bar") || !isSentence("jazz in porto")) && "one or two words don't skip the reader",
+        addressLeaks.length > 0 && `typed words in a page address (${addressLeaks.join("; ")})`,
+      ].filter((x): x is string => typeof x === "string"),
+    );
     if (searchFails.length) {
       failed++;
       console.log(`✗ Search: ${searchFails.join(", ")}`);
-    } else console.log("✓ Search: a place named shows first saying which rules it breaks (never a diet promise), kinds keep their rules, clothes lead with brands, pieces match brands");
+    } else console.log("✓ Search: a place named shows first saying which rules it breaks (never a diet promise), kinds keep their rules, clothes lead with brands, pieces match brands; a sentence is read for where, what, when and kind (cleaned, the city searched anywhere in it, a wide ask from their interests), typed words never in an address");
   }
   // A place open around the clock is open every day (audit, 24 Nov 2026:
   // day plans and Plan a night thought it closed Tuesday to Saturday).

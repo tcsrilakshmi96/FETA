@@ -385,3 +385,11 @@ Founder said yes to the audit's recommendations (nightly audits 30 Nov to 12 Dec
 - "Help improve Feta" on Welcome is now unticked: India's DPDP Act and EU rules expect people to opt in themselves (audit, 5 Dec). Reverses "Welcome card, ticked" of 4 Dec, so fewer people will be recorded.
 - Typed searches travel to the next screen inside the tab, never in the page address, so Clarity never records them (audit, 5 and 12 Dec).
 - Vegetarian meat-place check: the wider word list (and Notion tags) shipped on 30 Nov stays the whole check; no Gemini call.
+
+## 24 Dec 2026: Search reads a whole sentence
+Founder: "one box that searches everything… 'what are the arirang spots in singapore' or 'what are the cool things happening in chennai'… it needs to pick up words from my search, analyse and show it." Approved mock, section 2.
+- One small Gemini call (about ₹0.3) reads 3 words or more into Where, What, When and Kind; one or two words skip it. Only the typed words go to it.
+- Where becomes a city from Feta's free list, searched anywhere in it; an unknown place is said and their own city searched.
+- "Feta read it as" pills can each be changed; a change searches again without reading again.
+- Wide asks use what they're into (the city's everyday list). Nothing on is said plainly; no made-up spots.
+- "Ask Feta about this" from the mock is left out for now: Ask takes its words from the page address (`?q=`), which typed words must never be in.

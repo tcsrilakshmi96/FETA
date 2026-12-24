@@ -64,6 +64,7 @@ const REUSE_HOURS: Record<When, number> = { tonight: 3, weekend: 12 };
 // events come back in well under that; a web search joins from the second ask.
 const EVENTS_WAIT_MS = 2000;
 const EVENT_SEARCHES = 2;
+const SEARCH_EVENTS_WAIT_MS = 12000;
 
 type Body = {
   category: Category;
@@ -102,7 +103,16 @@ type Body = {
   // place named in it always shown first, saying any rule it breaks. Their
   // taste isn't read or changed: a search is for right now.
   search?: boolean;
+  // A sentence read in Search (founder, 24 Dec 2026; lib/search-reading.ts),
+  // with search only: events across the coming 7 days ("this week"), and
+  // events only first or places only. The city comes as the origin
+  // ("anywhere in Singapore").
+  week?: boolean;
+  kind?: "events" | "places";
 };
+
+// A search's events looked for across the coming week ("this week").
+const searchWeek = (body: Body) => !!body.search && !!body.week;
 
 const MEALS = ["breakfast", "brunch", "lunch", "dinner"] as const;
 
@@ -200,7 +210,8 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
   const at: At | undefined = body.at && /^\d{4}-\d{2}-\d{2}$/.test(body.at.day) ? { weekday: new Date(`${body.at.day}T12:00:00Z`).getUTCDay(), start: Math.min(1439, Math.max(0, Math.round(body.at.start) || 0)), minutes: Math.min(720, Math.max(30, Math.round(body.at.minutes) || 60)) } : undefined;
   // A typed search, an Ask Feta search and a tweak with the same words are
   // different asks, as is one meant for this evening (audit, 24 Nov 2026).
-  const askKind = `${body.search ? "|search" : ""}${only ? `|only:${only}` : ""}${body.evening ? "|evening" : ""}`;
+  const kindAsk = body.search && (body.kind === "events" || body.kind === "places") ? body.kind : null;
+  const askKind = `${body.search ? "|search" : ""}${only ? `|only:${only}` : ""}${body.evening ? "|evening" : ""}${searchWeek(body) ? "|week" : ""}${kindAsk ? `|kind:${kindAsk}` : ""}`;
   const setKey = tweaked || askKind ? `${originKey}|${[...tweaks].sort().join(",")}|${note.toLowerCase()}${body.at ? `|${body.at.day}@${body.at.start}` : ""}${body.reach ? `|${body.reach}` : ""}${askKind}` : originKey;
   // The same ask comes back the same, tweaked or typed too (audit, 24 Nov
   // 2026: the same Ask Feta search or a reloaded search paid again).
@@ -323,7 +334,7 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
   const eventKinds = allIntents(effective, { category: body.category, city, tweaks, note, rotation, extra, typed: body.search }).filter((i) => i.explicit && i.source !== "tweak" && (!body.search || i.id === "asked"));
   const eventsTweakable = eventsCanMeet(tweaks);
   const eventsFull =
-    body.category === "experiences" && need > 1 && !body.trip && (!only || body.search) && eventsTweakable
+    body.category === "experiences" && need > 1 && !body.trip && (!only || body.search) && eventsTweakable && kindAsk !== "places"
       ? eventPicks({ db, taste: effective, body, city, origin, exclude, intents: eventKinds, need, rotation }).catch((error) => {
           console.error(error);
           return [] as EventPick[];
@@ -332,12 +343,14 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
   later(eventsFull); // counted with this search even when it finishes after the reply
   let eventsDone = false;
   void eventsFull.then(() => (eventsDone = true));
-  const eventsSearch = Promise.race([eventsFull, new Promise<EventPick[]>((resolve) => setTimeout(() => resolve([]), EVENTS_WAIT_MS))]);
+  // A typed search waits longer: what's on is often the whole answer
+  // ("arirang spots in singapore"), and its web search takes about 11 s.
+  const eventsSearch = Promise.race([eventsFull, new Promise<EventPick[]>((resolve) => setTimeout(() => resolve([]), body.search ? SEARCH_EVENTS_WAIT_MS : EVENTS_WAIT_MS))]);
 
   // Events shown last time stay while they're still on; new ones wait a
   // few seconds at most (see above).
   const prevEvents: EventPick[] = previous
-    .filter((p): p is StoredPick & { event: EventInfo } => !!p.event && !exclude.has(p.placeId) && eventStillOn(p.event, body.when, city))
+    .filter((p): p is StoredPick & { event: EventInfo } => !!p.event && !exclude.has(p.placeId) && eventStillOn(p.event, body.when, city, searchWeek(body)))
     .map((stored) => ({ stored, venue: null }));
   const allEventsPromise = eventsSearch;
 
@@ -430,10 +443,14 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
     // Things to do said so for 3 hours after a Google hiccup).
     if (searchFailed) return json({ error: "Couldn't reach Google Maps just now. Try again in a minute." }, 502);
     console.log("No picks", { category: body.category, when: body.when, drops: result.drops });
-    const notice = whyNothing(result.drops, effective.answers, body.when, city.country);
+    // A search that looked for what's on says so first ("Nothing on for
+    // Arirang in Singapore this week"); Feta never makes spots up.
+    const lookedForEvents = !!body.search && body.category === "experiences" && kindAsk !== "places";
+    const notice = `${lookedForEvents ? `Nothing on for “${note}” in ${city.name} ${searchWhen(body, city)}. ` : ""}${whyNothing(result.drops, effective.answers, body.when, city.country)}`;
     // "Show me more" finding nothing more never replaces the list they have
     // (audit, 24 Nov 2026: Home then said "nothing fits" for 3 hours).
-    if (body.more) return json({ picks: [], notice });
+    // Events still being found aren't kept as "nothing" either.
+    if (body.more || !eventsDone) return json({ picks: [], notice });
     await db.from("pick_sets").insert({ user_id: userId, category: body.category, when_slot: body.when, origin_key: setKey, city_id: city.id, country: city.country, time_zone: city.timeZone, currency: city.currency, picks: [], searched: result.intents.filter((i) => i.explicit).map((i) => i.id), banner: notice, expires_at: new Date(Date.now() + REUSE_HOURS[body.when] * 3600 * 1000).toISOString() });
     return json({ picks: [], notice });
   }
@@ -475,7 +492,7 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
   const stored: StoredPick[] = [...events.map((e) => e.stored), ...placeStored];
   const shownTotal = events.length + shownCount;
   const short = shownTotal < 3;
-  const whenText = slotWord(body.when, city);
+  const whenText = searchWhen(body, city);
   // Said plainly when something they asked for found nothing that fits.
   // "No quiet upscale bars near you today." (user test, 24 Nov 2026: "No
   // Upscale Quiet Bars near you that fits today.")
@@ -490,11 +507,15 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
   const missingNow = result.missing.filter((i) => !eventsOnly.includes(i));
   const missingText = missingNow.length ? `No ${listOf(missingNow.map((i) => (i.source === "cuisine" || i.source === "typed" || i.source === "asked" ? i.label : inSentence(i.label))))} near you ${whenText}.` : null;
   const missing = [missingText, nextLine].filter(Boolean).join(" ") || null;
-  // A search for one place by name needs no "only 1 fits".
+  // A search for one place by name needs no "only 1 fits". A search that
+  // looked for what's on and found nothing on says so, then the closest places.
+  const nothingOn = body.search && body.category === "experiences" && kindAsk !== "places" && !found.named && events.length === 0 && !late ? `Nothing on for “${note}” in ${city.name} ${whenText}. The closest places instead.` : null;
   const banner = body.search
     ? found.named && shownTotal === 1
       ? null
-      : short
+      : nothingOn
+        ? nothingOn
+        : short
         ? `Only ${shownTotal} ${shownTotal === 1 ? "place" : "places"} for “${note}” ${shownTotal === 1 ? "fits" : "fit"} you here ${whenText}.`
         : missing
     : short
@@ -545,6 +566,11 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
   }
 }
 
+// "tonight", "this weekend", or "this week" for a search read as this week.
+function searchWhen(body: Body, city: City) {
+  return searchWeek(body) ? "this week" : slotWord(body.when, city);
+}
+
 function listOf(words: string[]) {
   return words.length <= 1 ? words.join("") : `${words.slice(0, -1).join(", ")} or ${words[words.length - 1]}`;
 }
@@ -574,7 +600,7 @@ async function showStored(
   // Events stay while their date is still ahead and they weren't skipped.
   const eventPicksShown = await Promise.all(
     eventStored
-      .filter((s) => !ctx.exclude.has(s.placeId) && eventStillOn(s.event, ctx.body.when, ctx.city))
+      .filter((s) => !ctx.exclude.has(s.placeId) && eventStillOn(s.event, ctx.body.when, ctx.city, searchWeek(ctx.body)))
       .map(async (s) => {
         const venue = s.event.venuePlaceId ? await placeDetails(s.event.venuePlaceId, false, true) : null;
         return buildEventPick(s, { taste: ctx.taste, city: ctx.city, today, venue, wholeCity: ctx.body.origin.source === "city" });
@@ -610,11 +636,11 @@ async function showStored(
   };
 }
 
-function eventStillOn(e: EventInfo, when: When, city: City) {
+function eventStillOn(e: EventInfo, when: When, city: City, week = false) {
   // "Next live music" is up to two weeks ahead, past the usual window: it
   // stays while it hasn't happened yet.
   if (e.next) return isPage(e.url) && !eventOver(e, city.timeZone);
-  return eventPasses({ ...e, minPrice: null, because: "", verdict: "Good if you're nearby" }, { when: e.ahead ? "week" : when, timeZone: city.timeZone, maxSpend: null });
+  return eventPasses({ ...e, minPrice: null, because: "", verdict: "Good if you're nearby" }, { when: e.ahead || week ? "week" : when, timeZone: city.timeZone, maxSpend: null });
 }
 
 type EventPick = { stored: StoredPick & { event: EventInfo }; venue: Place | null };
@@ -655,7 +681,7 @@ async function eventPicks(ctx: {
   const maxSpend = spendUpperBound(taste.answers, city);
   const notion = await notionEventsFor(db, city).catch(() => []);
   const fromNotion = notionEventLists(notion, kinds).map((l) => {
-    const span = (l.intent?.def.ahead ? "week" : body.when) as EventSpan;
+    const span = (l.intent?.def.ahead || searchWeek(body) ? "week" : body.when) as EventSpan;
     return { ...l, span, searchHtml: "", feed: true, on: l.events.filter((e) => eventPasses(e, { when: span, timeZone: city.timeZone, maxSpend })).length };
   });
   const covered = new Set(fromNotion.filter((l) => l.on >= 2).map((l) => l.intent));
@@ -666,7 +692,7 @@ async function eventPicks(ctx: {
       kinds.map(async (intent) => {
       // Things booked ahead (a class, a tasting, a hike) are looked for
       // across the coming week (founder, 21 Nov 2026).
-      const span: EventSpan = intent?.def.ahead ? "week" : body.when;
+      const span: EventSpan = intent?.def.ahead || searchWeek(body) ? "week" : body.when;
       const day = span === "weekend" ? cal.weekend.join("+") : cal.today;
       const kind = intent ? `${intent.label} (${intent.query})` : undefined;
       // A city's free open-data feed first, where it has one for this kind (event-feeds.ts).
@@ -715,7 +741,7 @@ async function eventPicks(ctx: {
         const words = intent ? intentWords([intent]) : [];
         return {
           intent,
-          span: (intent?.def.ahead ? "week" : body.when) as EventSpan,
+          span: (intent?.def.ahead || searchWeek(body) ? "week" : body.when) as EventSpan,
           events: guides.events.filter((e) => !intent || words.some((w) => plainText(`${e.kind} ${e.title}`).includes(w))) as FoundEvent[],
           searchHtml: guides.searchHtml,
         };

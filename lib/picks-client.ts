@@ -24,7 +24,7 @@ export function savingTaste<T>(write: PromiseLike<T>): Promise<T> {
 }
 
 // A Tweak, or a search from the Search screen (just what they typed).
-export type Ask = { tweaks: string[]; note?: string; search?: boolean };
+export type Ask = { tweaks: string[]; note?: string; search?: boolean; week?: boolean; kind?: "events" | "places" };
 
 export async function fetchPicks(
   category: Category,

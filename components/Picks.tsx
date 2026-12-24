@@ -1,7 +1,7 @@
 "use client";
 
 import { firstSlotName } from "@/lib/slot-label";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import CheesePull, { whatsNew } from "@/components/CheesePull";
 import WhereSheet from "@/components/WhereSheet";
@@ -26,7 +26,10 @@ import { learnFromSkip, saveTaste } from "@/lib/taste-client";
 import { formatDistance } from "@/lib/cities";
 import { loadOrigin, type Origin } from "@/lib/origin";
 import type { Category, Pick, When } from "@/lib/picks-client";
-import { leaveLists, morePicks, openList, outOfDate, putBack, reloadList, savedOn, searchKey, shown, slotKey, tweakList, undoTweaks, unsaveOn, usePicks } from "@/lib/picks-store";
+import { leaveLists, morePicks, openList, outOfDate, putBack, reloadList, savedOn, searchKey, shown, slotKey, tweakList, undoTweaks, unsaveOn, usePicks, type Searched } from "@/lib/picks-store";
+import ReadAs from "@/components/ReadAs";
+import { readSentence } from "@/lib/search-client";
+import { isSentence, listFor, readByRules, type SearchRead } from "@/lib/search-reading";
 import styles from "./Picks.module.css";
 import { isNew, markSeen } from "@/lib/seen";
 import { typedFrom } from "@/lib/typed";
@@ -94,9 +97,9 @@ const OPPOSITE: Record<string, string> = { cheaper: "fancier", fancier: "cheaper
 export default function Picks() {
   const router = useRouter();
   const toast = useToast();
-  const [origin, setOrigin] = useState<Origin | null>(null);
+  const [baseOrigin, setOrigin] = useState<Origin | null>(null);
   const [whereOpen, setWhereOpen] = useState(false);
-  const [when, setWhen] = useState<When>("tonight");
+  const [baseWhen, setWhen] = useState<When>("tonight");
   const [category, setCategory] = useState<Category>("food_drinks");
   // A search from the Search screen (/picks?t=…, the words kept in the tab, lib/typed.ts): the same list, for just
   // what they typed; no Tweak, Plan my evening or taste box (founder, 23 Nov 2026).
@@ -155,8 +158,39 @@ export default function Picks() {
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [router]);
 
+  // A sentence typed in Search (founder, 24 Dec 2026) is read first: Where,
+  // What, When and Kind, shown as pills that can be changed (ReadAs). The
+  // list then searches what was read: in the city named ("anywhere in
+  // Singapore"), events across this week, events first or places only; a
+  // wide ask ("cool things happening in chennai") is that city's everyday
+  // list, from what they're into. One or two words are searched as typed.
+  const sentence = !!search && isSentence(search);
+  const [read, setRead] = useState<SearchRead | null>(null);
+  useEffect(() => {
+    if (!sentence || !search || !baseOrigin) return;
+    let live = true;
+    void readSentence(search, baseOrigin.city.id).then((r) => {
+      if (!live) return;
+      const got = r ?? { reading: readByRules(search), city: null };
+      setRead(got);
+      setCategory(got.reading.food ? "food_drinks" : "experiences");
+    });
+    return () => {
+      live = false;
+    };
+    // Read once per search and starting city.
+  }, [sentence, search, baseOrigin?.city.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const view = useMemo((): { origin: Origin; when: When; typed: Searched | null } | null => {
+    if (!baseOrigin) return null;
+    if (!sentence || !search) return { origin: baseOrigin, when: baseWhen, typed: search };
+    return read ? listFor(read, baseOrigin) : null;
+  }, [baseOrigin, baseWhen, search, sentence, read]);
+  const origin = view?.origin ?? null;
+  const when = view?.when ?? baseWhen;
+  const typed = view?.typed ?? null;
+
   // Picks are kept per place you're searching from, so a new area loads fresh.
-  const keyOf = useCallback((o: Origin, w: When, c: Category) => (search ? searchKey(o, w, c, search) : slotKey(o, w, c)), [search]);
+  const keyOf = useCallback((o: Origin, w: When, c: Category) => (typed ? searchKey(o, w, c, typed) : slotKey(o, w, c)), [typed]);
   const key = origin ? keyOf(origin, when, category) : "";
   const slot = key ? shown(lists, key) : undefined;
   const active = key ? lists.tweaked[key] : undefined;
@@ -193,7 +227,7 @@ export default function Picks() {
   // "Show me more": new ones go below the ones already shown.
   async function showMore() {
     if (!origin) return;
-    const next = await morePicks(origin, when, category, search, false);
+    const next = await morePicks(origin, when, category, typed, false);
     if (next.fresh.length === 0) toast(next.notice ?? "That's everything that fits right now. Try Tweak.");
   }
 
@@ -201,7 +235,7 @@ export default function Picks() {
   // replace the ones on screen, and the pill says what's new.
   async function freshSet(): Promise<PillPart[]> {
     if (!origin || !slot || slot.loading || slot.more) return [];
-    const next = await morePicks(origin, when, category, search, true);
+    const next = await morePicks(origin, when, category, typed, true);
     if (next.fresh.length === 0) return [{ text: next.notice ? "Nothing new just now" : "That's everything that fits" }];
     scroller.current?.scrollTo({ top: 0 });
     return whatsNew(next.fresh);
@@ -211,8 +245,8 @@ export default function Picks() {
   // its hour, or Today becoming Tonight).
   const missing = !slot || outOfDate(slot);
   useEffect(() => {
-    if (origin) openList(origin, when, category, search);
-  }, [origin, when, category, search, missing]);
+    if (origin) openList(origin, when, category, typed);
+  }, [origin, when, category, typed, missing]);
 
   // Load the other category for the same tab at the same time, quietly, so
   // switching is instant (Experiences can take 10–15 s on a first search).
@@ -236,6 +270,18 @@ export default function Picks() {
   }, [shownIds]);
 
   const city = origin?.city ?? null;
+  // A sentence still being read: Feta looking, under the words.
+  if (sentence && !read && baseOrigin) {
+    return (
+      <main className={styles.screen}>
+        <div className={styles.panel}>
+          <Mascot pose="walk" size={120} />
+          <p className={styles.panelText}>Reading “{search}”…</p>
+        </div>
+        <TabBar active="home" />
+      </main>
+    );
+  }
   if (!origin || !city) return null;
 
   const picks = slot && !slot.loading && !slot.refreshing ? slot.picks : [];
@@ -310,6 +356,7 @@ export default function Picks() {
     <main className={styles.screen}>
       {/* The header shrinks to one line once the list scrolls (testers: it took 40% of the screen). */}
       <div ref={setHead} className={`${styles.head} ${compact ? styles.compact : ""}`}>
+        {!sentence && (
         <div className={styles.top}>
           <div className={styles.segment} role="tablist" aria-label="When">
             <span className={styles.thumb} style={{ width: when === "tonight" ? 76 : 106, transform: when === "tonight" ? "none" : "translateX(76px)" }} />
@@ -324,6 +371,7 @@ export default function Picks() {
             {origin.source === "area" ? origin.label : city.name} ▾
           </button>
         </div>
+        )}
 
         <div className={styles.titleRow}>
           <button type="button" className={styles.back} aria-label={search ? "Back to Search" : "Back to Home"} onClick={() => (search && window.history.length > 1 ? router.back() : router.push(search ? "/search" : "/home"))}>
@@ -339,6 +387,8 @@ export default function Picks() {
             )}
           </h1>
         </div>
+
+        {sentence && read && baseOrigin && <ReadAs read={read} here={baseOrigin} onChange={setRead} />}
 
         {search ? (
           // A search shows one list at a time; the other is a tap away.
@@ -473,9 +523,20 @@ export default function Picks() {
             </div>
           </div>
 
-          {rest.length > 0 && <p className={styles.section}>{rest.length} MORE THAT FIT</p>}
+          {/* A sentence search shows what's on, then places (founder, 24 Dec 2026). */}
+          {(sentence
+            ? [
+                { label: "EVENTS ON NOW", list: rest.filter((p) => p.event) },
+                { label: "PLACES", list: rest.filter((p) => !p.event) },
+              ]
+            : [{ label: `${rest.length} MORE THAT FIT`, list: rest }]
+          )
+            .filter((g) => g.list.length > 0)
+            .map((g) => (
+          <div key={g.label}>
+          <p className={styles.section}>{g.label}</p>
           <ul className={styles.rows}>
-            {rest.map((p, i) => (
+            {g.list.map((p, i) => (
               <li key={p.placeId} className={styles.rowItem} style={{ animationDelay: `${Math.min(i, 8) * 0.04}s` }}>
                 <div
                   role="button"
@@ -530,6 +591,8 @@ export default function Picks() {
               </li>
             ))}
           </ul>
+          </div>
+            ))}
 
           {eventChip && <SearchChip html={eventChip.html} found={eventChip.found} />}
 

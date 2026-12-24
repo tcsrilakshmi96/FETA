@@ -209,10 +209,18 @@ export function onHome(origin: Origin): { eat: Pick[]; do: Pick[] } {
   };
   return { eat: top("food_drinks"), do: top("experiences") };
 }
-export function searchKey(origin: Origin, when: When, category: Category, typed: string) {
-  return `${slotKey(origin, when, category)}|search:${typed.trim().toLowerCase()}`;
+// A search: the words as typed, or what Feta read from a sentence (lib/search-reading.ts):
+// its events across this week, events first or places only.
+export type Searched = string | { text: string; week?: boolean; kind?: "events" | "places" };
+const specOf = (typed: Searched) => (typeof typed === "string" ? { text: typed } : typed);
+export function searchKey(origin: Origin, when: When, category: Category, typed: Searched) {
+  const s = specOf(typed);
+  return `${slotKey(origin, when, category)}|search:${s.text.trim().toLowerCase()}${s.week ? "|week" : ""}${s.kind ? `|${s.kind}` : ""}`;
 }
-const searchAsk = (typed: string): Ask => ({ tweaks: [], note: typed, search: true });
+const searchAsk = (typed: Searched): Ask => {
+  const s = specOf(typed);
+  return { tweaks: [], note: s.text, search: true, ...(s.week ? { week: true } : {}), ...(s.kind ? { kind: s.kind } : {}) };
+};
 const omit = <T,>(all: Record<string, T>, key: string) => Object.fromEntries(Object.entries(all).filter(([k]) => k !== key));
 
 // Looks a list up and puts it in its place. Two screens asking at once share
@@ -242,16 +250,18 @@ function load(key: string, origin: Origin, when: When, category: Category, ask: 
       if (t?.slot === waiting) set({ tweaked: { ...state.tweaked, [key]: { ...t, slot } } });
     } else if (state.lists[key] === waiting) {
       set({ lists: { ...state.lists, [key]: slot } });
-      // A typed search's late events would come from the everyday list
-      // (tech audit, 25 Nov 2026): only the everyday list waits for them.
-      if (reply.eventsComing && !ask) eventsLater(key, origin, when, category, version, slot.madeAt!);
+      // Late events are asked for with the list's own ask: a typed search's
+      // once came from the everyday list (tech audit, 25 Nov 2026), so only
+      // the everyday list waited for them; a search's events now join too
+      // (founder, 24 Dec 2026: what's on is often the whole answer).
+      if (reply.eventsComing && (!ask || ask.search)) eventsLater(key, origin, when, category, version, slot.madeAt!, ask);
     }
   });
 }
 
 // A screen opens a list: kept and up to date, it's used as it is; else it's
 // looked up (a list made before their taste changed is looked up now).
-export function openList(origin: Origin, when: When, category: Category, typed?: string | null) {
+export function openList(origin: Origin, when: When, category: Category, typed?: Searched | null) {
   fromPhone();
   const key = typed ? searchKey(origin, when, category, typed) : slotKey(origin, when, category);
   const t = state.tweaked[key];
@@ -343,7 +353,7 @@ function listToken(key: string) {
   const t = state.tweaked[key];
   return t ? `tweak:${t.tweaks.join(",")}|${t.note ?? ""}|${t.slot.madeAt ?? "loading"}` : `list:${state.lists[key]?.madeAt ?? "none"}`;
 }
-export async function morePicks(origin: Origin, when: When, category: Category, typed: string | null | undefined, replace: boolean): Promise<{ fresh: Pick[]; notice?: string }> {
+export async function morePicks(origin: Origin, when: When, category: Category, typed: Searched | null | undefined, replace: boolean): Promise<{ fresh: Pick[]; notice?: string }> {
   const key = typed ? searchKey(origin, when, category, typed) : slotKey(origin, when, category);
   const slot = shown(state, key);
   if (!slot || slot.loading || slot.more) return { fresh: [] };
@@ -392,12 +402,12 @@ export async function morePicks(origin: Origin, when: When, category: Category, 
 // Events still being found when the list came (they take up to ~20 s, live
 // check 23 Nov 2026): ask once more a little later and add them to that
 // same list, never a different one made since.
-function eventsLater(key: string, origin: Origin, when: When, category: Category, version: number, madeAt: number) {
+function eventsLater(key: string, origin: Origin, when: When, category: Category, version: number, madeAt: number, ask?: Ask) {
   setTimeout(async () => {
     const had = state.lists[key];
     if (version !== tasteVersion || had?.madeAt !== madeAt) return;
     // Only events it doesn't have yet are checked (audit, 24 Nov 2026).
-    const reply = await fetchPicks(category, when, origin, false, undefined, { eventsOnly: true, shown: had.picks.filter((p) => p.event).map((p) => p.placeId) });
+    const reply = await fetchPicks(category, when, origin, false, ask, { eventsOnly: true, shown: had.picks.filter((p) => p.event).map((p) => p.placeId) });
     const was = state.lists[key];
     if (version !== tasteVersion || was?.madeAt !== madeAt || !reply.picks?.some((p) => p.event)) return;
     // The new events lead, then the ones already shown; the places follow,
@@ -405,7 +415,7 @@ function eventsLater(key: string, origin: Origin, when: When, category: Category
     const found = reply.picks.filter((p) => p.event);
     const events = [...found, ...was.picks.filter((p) => p.event && !found.some((e) => e.placeId === p.placeId))];
     const all = [...events, ...[...was.picks, ...was.spares].filter((p) => !p.event)];
-    markShown(`${key}||`, was.picks.map((p) => p.placeId));
+    markShown(`${slotKey(origin, when, category)}|${ask?.note ?? ""}|`, was.picks.map((p) => p.placeId));
     set({ lists: { ...state.lists, [key]: { ...was, picks: all.slice(0, SHOW), spares: all.slice(SHOW) } } });
   }, 20000);
 }

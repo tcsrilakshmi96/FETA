@@ -1,0 +1,85 @@
+.box {
+  margin: 10px 4px 0 52px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(var(--surf), 0.6);
+  border: 1px solid rgba(var(--inkRGB), 0.1);
+}
+
+.kick {
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(var(--inkRGB), 0.55);
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.pill {
+  min-height: 32px;
+  padding: 4px 11px;
+  border-radius: 99px;
+  border: 1px solid rgba(var(--inkRGB), 0.16);
+  background: rgba(var(--surf), 0.8);
+  font-size: 12.5px;
+  text-align: left;
+}
+
+.pill em {
+  font-style: normal;
+  opacity: 0.55;
+  margin-right: 3px;
+}
+
+.on {
+  border-color: var(--ink);
+}
+
+.edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.edit input {
+  flex: 1 1 160px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(var(--inkRGB), 0.2);
+  background: rgba(var(--surf), 0.9);
+  font-size: 16px;
+}
+
+.go,
+.choice {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 99px;
+  border: 1px solid rgba(var(--inkRGB), 0.16);
+  background: rgba(var(--surf), 0.8);
+  font-size: 13px;
+}
+
+.go,
+.choiceOn {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+
+.miss,
+.note {
+  width: 100%;
+  margin-top: 6px;
+  font-size: 12px;
+  color: rgba(var(--inkRGB), 0.65);
+}

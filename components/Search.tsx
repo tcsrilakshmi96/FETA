@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { loadOrigin, type Origin } from "@/lib/origin";
 import { forgetSearch, guessSearch, recentSearches, rememberSearch } from "@/lib/search";
+import { isSentence } from "@/lib/search-reading";
 import styles from "./Search.module.css";
 import { passTyped } from "@/lib/typed";
 
@@ -12,7 +13,8 @@ import { passTyped } from "@/lib/typed";
 // box: a piece of clothing leads with brands in their country, anything
 // else with places and things to do; both are always offered. Places go to
 // the picks list as a search (just what they typed, their usual rules, a
-// place named there always shown); a search never changes their taste.
+// place named there always shown); a sentence is read there first for
+// where, what and when (founder, 24 Dec 2026); a search never changes their taste.
 export default function Search() {
   const router = useRouter();
   const [typed, setTyped] = useState("");
@@ -58,10 +60,11 @@ export default function Search() {
   const placeRow = (
     <button key="place" type="button" className={styles.row} onClick={() => place(q)}>
       <span>
-        <span className={styles.rowTitle}>
-          “{q}” in {origin.city.name}
+        <span className={styles.rowTitle}>{isSentence(q) ? <>“{q}”</> : <>“{q}” in {origin.city.name}</>}</span>
+        <span className={styles.rowSub}>
+          {/* A sentence is read for where, what and when once they search (founder, 24 Dec 2026). */}
+          {isSentence(q) ? "Feta reads where, what and when, in your usual rules" : `${guess.category === "food_drinks" ? "Food & drinks" : "Places and things to do"}, in your usual rules`}
         </span>
-        <span className={styles.rowSub}>{guess.category === "food_drinks" ? "Food & drinks" : "Places and things to do"}, in your usual rules</span>
       </span>
       <span aria-hidden="true">›</span>
     </button>
@@ -104,7 +107,7 @@ export default function Search() {
         ))
       ) : (
         <>
-          <p className={styles.hint}>A place by name, something to do tonight or this weekend, or a piece of clothing. It&apos;s just for now: your taste stays as it is.</p>
+          <p className={styles.hint}>A place by name, a piece of clothing, or a whole sentence, like “what&apos;s on in Chennai this weekend”. It&apos;s just for now: your taste stays as it is.</p>
           {recent.length > 0 && (
             <section className={styles.section}>
               <p className={styles.kick}>Recent</p>
