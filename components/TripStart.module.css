@@ -341,6 +341,21 @@
   border: 1.5px solid transparent;
 }
 
+/* Links out under a stay: Google Maps, their website, Google Hotels' prices. */
+.stayLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 6px 10px 0;
+  font-size: 12.5px;
+}
+
+.stayLinks a {
+  color: var(--roseText);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .stayOn {
   border-color: var(--rose);
 }

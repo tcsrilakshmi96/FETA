@@ -15,6 +15,7 @@ import { wholeSentences } from "@/lib/server/trip-plan";
 import { buildItinerary } from "@/lib/server/itinerary";
 import { parseRange, stayKind, stayRange } from "@/lib/stay-budget";
 import { cleanRoute, tripStart } from "@/lib/server/trip";
+import { hotelPricesLink, stayDates, stayGuests } from "@/lib/trip-links";
 import { EMPTY_ANSWERS, QUESTIONS, type Answers } from "@/lib/onboarding";
 import { CUISINE_SEARCH, INTEREST_SEARCH, SIDE_SEARCH } from "@/lib/server/catalog";
 import { searchCities } from "@/lib/server/cities";
@@ -942,6 +943,18 @@ async function main() {
     // A stop keeps its place on the map, so its photo shows on the route (testers, 23 Dec 2026); nothing else is kept as one.
     cleanRoute({ cities: [{ name: "Kochi", nights: 2, placeId: "ChIJv8a-SlENCDsRkkGEpcqC1Qs" }] }).cities[0].placeId !== "ChIJv8a-SlENCDsRkkGEpcqC1Qs" && "a route stop loses its place on the map",
     "placeId" in cleanRoute({ cities: [{ name: "Kochi", nights: 2, placeId: "https://example.com/x y" }] }).cities[0] && "a route stop keeps something that isn't a place ID",
+    // A stay's "Check prices" opens Google Hotels for that stop's own nights and people (testers, 23 Dec 2026); never a price of Feta's.
+    (() => {
+      const trip = { start_date: "2027-03-10", who: "partner", cities: [{ nights: 2 }, { nights: 3 }] };
+      const d = stayDates(trip, 1, "2027-01-01");
+      const url = hotelPricesLink("Casa Test", "Fort Kochi, Kochi", d, stayGuests(trip.who));
+      return (
+        (d?.checkin !== "2027-03-12" || d?.checkout !== "2027-03-15") ? "a stay's dates aren't that stop's nights" :
+        !url.startsWith("https://www.google.com/travel/hotels?") || !url.includes("checkin=2027-03-12") || !url.includes("adults=2") || !url.includes("Casa+Test") ? "Check prices doesn't open Google Hotels for the stay, dates and people" :
+        stayDates({ ...trip, start_date: null }, 0, "2027-01-01") !== null || stayDates(trip, 0, "2027-06-01") !== null ? "a trip with no dates (or past ones) gets made-up dates" :
+        stayGuests("friends") !== null && "friends get a guessed number of people"
+      );
+    })(),
   ].filter(Boolean);
   if (dayFails.length) {
     failed++;

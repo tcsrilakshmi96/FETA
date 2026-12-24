@@ -11,6 +11,7 @@ import { livePlace } from "@/lib/my-places";
 import { formatMoney, type Currency } from "@/lib/currency";
 import type { Pick } from "@/lib/picks-client";
 import { loadTrip, tripAction, type DaysReply, type Stay, type Trip, type TripTransport } from "@/lib/trip-client";
+import { hotelPricesLink, shortDates, stayDates, stayGuests } from "@/lib/trip-links";
 import setup from "./Setup.module.css";
 import styles from "./TripStart.module.css";
 
@@ -169,6 +170,7 @@ export default function TripSteps({ id, step, onStop }: { id: string; step: Trip
     const chosen = trip.stays?.[String(city)]?.chosen ?? null;
     const list = stays?.[city] ?? [];
     const areas = (c.areas ?? []).map((a) => a.name);
+    const dates = stayDates(trip, city, new Intl.DateTimeFormat("en-CA").format(new Date()));
     async function area(name: string) {
       setBusy("area");
       const r = await tripAction<{ trip: Trip }>({ id, action: "base", index: city, base: name });
@@ -206,23 +208,39 @@ export default function TripSteps({ id, step, onStop }: { id: string; step: Trip
           <p className={setup.sub}>{notice || `No well-reviewed stays found in your budget${c.base ? ` in ${c.base}` : ""}. Try another area.`}</p>
         ) : (
           list.map((s) => (
-            <button key={s.placeId} type="button" className={`${styles.stay} ${chosen === s.placeId ? styles.stayOn : ""}`} onClick={() => choose(s.placeId)}>
-              <span className={styles.stayPic}>
-                <PickPhoto photo={s.photo} />
+            <div key={s.placeId}>
+              <button type="button" className={`${styles.stay} ${chosen === s.placeId ? styles.stayOn : ""}`} onClick={() => choose(s.placeId)}>
+                <span className={styles.stayPic}>
+                  <PickPhoto photo={s.photo} />
+                </span>
+                <div style={{ textAlign: "left" }}>
+                  <b>{s.name}</b>
+                  <small>
+                    {s.rating ? `★ ${s.rating.toFixed(1)} · ` : ""}
+                    {s.area}
+                  </small>
+                  <small>Google Maps</small>
+                </div>
+                <span className={styles.choose}>{chosen === s.placeId ? "✓ Chosen" : "Choose"}</span>
+              </button>
+              {/* A look at the place and its price, both on Google (testers, 23 Dec 2026); Feta never shows a price. */}
+              <span className={styles.stayLinks}>
+                <a href={s.mapsUri} target="_blank" rel="noopener noreferrer">
+                  See it on Google Maps ↗
+                </a>
+                {s.website && (
+                  <a href={s.website} target="_blank" rel="noopener noreferrer">
+                    Their website ↗
+                  </a>
+                )}
+                <a href={hotelPricesLink(s.name, c.base ? `${c.base}, ${c.name}` : c.name, dates, stayGuests(trip.who))} target="_blank" rel="noopener noreferrer">
+                  Check prices{dates ? ` · ${shortDates(dates)}` : ""} ↗
+                </a>
               </span>
-              <div style={{ textAlign: "left" }}>
-                <b>{s.name}</b>
-                <small>
-                  {s.rating ? `★ ${s.rating.toFixed(1)} · ` : ""}
-                  {s.area}
-                </small>
-                <small>Google Maps</small>
-              </div>
-              <span className={styles.choose}>{chosen === s.placeId ? "✓ Chosen" : "Choose"}</span>
-            </button>
+            </div>
           ))
         )}
-        <p className={setup.hint}>Well-reviewed stays for your budget. Prices aren&apos;t on Google for most stays, so check before you book.</p>
+        <p className={setup.hint}>Well-reviewed stays for your budget. &ldquo;Check prices&rdquo; opens Google Hotels{dates ? " for your dates" : ""}; Feta never shows or promises a price.</p>
         <div className={setup.grow} />
         <div className={setup.actions}>
           <button type="button" className="btn-primary" onClick={() => go("travel")}>
