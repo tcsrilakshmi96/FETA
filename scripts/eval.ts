@@ -8,7 +8,7 @@
 // for a final check before release (about ₹50; ask the founder first). In
 // live mode the expectations that name test places are skipped.
 
-import { asksQuestion, homePicks, plainReply, safeWebLink, tripDays, tripWide, webSources, withDinner, withoutPromise } from "@/lib/ask-rules";
+import { asksQuestion, freshOptions, homePicks, plainReply, safeWebLink, tripDays, tripWide, webSources, withDinner, withoutPromise } from "@/lib/ask-rules";
 import { kindOfPlace } from "@/lib/place-words";
 import type { Place } from "@/lib/server/places";
 import { wholeSentences } from "@/lib/server/trip-plan";
@@ -876,6 +876,11 @@ async function main() {
     tripDays("two nights in Goa") !== 2 && "\"two nights in Goa\" isn't read as 2",
     tripDays("Is Porto rainy in December?") !== 0 && "a question about a place is read as a trip",
     tripDays("Is Kyoto worth a day?") !== 1 && "\"worth a day\" is read as a trip of 2 days or more",
+    // Options belong only to the reply that asks for them (tester, 24 Dec 2026: "Yes, find one / No, thanks" under every reply).
+    freshOptions(["Yes, find one", "No, thanks"], "Booked the ski school for 10 am. Gulmarg gets busy at Christmas.", [], "Thanks").length && "a reply that asks nothing keeps options",
+    freshOptions(["Yes, find one", "No, thanks"], "Want me to find a ski school?", ["Yes, find one", "No, thanks"], "Yes, find one").length && "options already answered come back under the next reply",
+    freshOptions(["Yes, find one", "No, thanks"], "Want me to find a ski school?", [], "What else is there?").length !== 2 && "a new question loses its options",
+    !/i === lastAssistant/.test(readFileSync("app/api/ask/route.ts", "utf8")) && "Ask's older replies go back to the model with their options",
     // A chat search on a trip reaches across the place (tester, 24 Dec 2026: ski lessons in Gulmarg "more than 15 km away").
     !tripWide({ lat: 34.05, lng: 74.38, source: "city", city: { id: "srinagar", lat: 34.08, lng: 74.8 } }, "bengaluru", "experiences") && "ski lessons in Gulmarg on a trip keep the everyday 15 km",
     !tripWide({ lat: 34.05, lng: 74.38, source: "city", city: { id: "srinagar", lat: 34.08, lng: 74.8 } }, "bengaluru", "food_drinks") && "food in a hill town on a trip keeps the everyday 15 km",

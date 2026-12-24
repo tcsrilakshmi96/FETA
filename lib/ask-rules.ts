@@ -144,3 +144,15 @@ export function withoutPromise(reply: string): string {
   const promise = /\b(below|underneath|show(s|ing)? (up|you|here|them)|(will|'ll) (show|appear|pop up|come up)|here (are|is) (a few|some|three|two|the)|take a look|have a look|check (them|these) out)\b/i;
   return sentences.filter((x) => !promise.test(x)).join(" ").trim();
 }
+
+// Options belong only to the reply that asks the question they answer
+// (tester, 24 Dec 2026: "Yes, find one / No, thanks" stayed under every
+// later reply, as the model copied them from its earlier replies): a reply
+// that asks nothing has none, and a reply never offers again the same
+// options the person has just answered from.
+export function freshOptions(options: string[], reply: string, before: string[], message: string): string[] {
+  if (!asksQuestion(reply)) return [];
+  const same = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.some((y) => y.toLowerCase() === x.toLowerCase()));
+  const answered = before.some((o) => o.toLowerCase() === message.trim().toLowerCase());
+  return answered && same(options, before) ? [] : options;
+}

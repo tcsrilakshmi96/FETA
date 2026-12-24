@@ -1,4 +1,4 @@
-import { MEALS, asksQuestion, homePicks, plainReply, tripDays, tripWide, webSources, withDinner, withoutPromise, type Meal } from "@/lib/ask-rules";
+import { MEALS, asksQuestion, homePicks, plainReply, freshOptions, tripDays, tripWide, webSources, withDinner, withoutPromise, type Meal } from "@/lib/ask-rules";
 import { isMainlandChina, type City } from "@/lib/cities";
 import { cityAt, cityById, isCountryName, searchCities } from "@/lib/server/cities";
 import { askIs, limitNoticeHere, overBudget, withCosts } from "@/lib/server/costs";
@@ -203,6 +203,8 @@ Reply with only a JSON object:
  "sources": the web addresses of the pages you used for a fact or a price in "reply", exactly as your search gave them, else []}
 Write only plain words in "reply": never tags, code or tool calls; to look something up, fill "search" (or "itinerary", "route", "outfit"). Never say you're looking for something unless you fill "search" in this same reply. Never say food is safe for an allergy or a diet. Mainland China (not Hong Kong or Macau): no search, itinerary or route; give up to 3 ideas from what you know in "reply", saying they're less reliable than usual.`;
 
+  const lastAssistant = past.map((m) => m.role).lastIndexOf("assistant");
+  const optionsBefore: string[] = lastAssistant >= 0 ? cleanOptions(past[lastAssistant].extras?.options) : [];
   let parsed: VeniceReply;
   let read: { url: string; title: string }[] = [];
   try {
@@ -212,8 +214,10 @@ Write only plain words in "reply": never tags, code or tool calls; to look somet
         { role: "system", content: system },
         // Its own past replies in the same JSON it must answer in, with the
         // options it offered (as plain words it drifted into plain-words
-        // answers and lost its buttons, 19 Nov 2026).
-        ...past.map((m) => ({ role: m.role, content: m.role === "assistant" ? JSON.stringify({ reply: plainReply(String(m.content)), options: m.extras?.options ?? [] }) : m.content }) as ChatTurn),
+        // answers and lost its buttons, 19 Nov 2026); options only on its
+        // latest reply, the question being answered now (it copied older
+        // ones under every reply, 24 Dec 2026).
+        ...past.map((m, i) => ({ role: m.role, content: m.role === "assistant" ? JSON.stringify({ reply: plainReply(String(m.content)), options: i === lastAssistant ? (m.extras?.options ?? []) : [] }) : m.content }) as ChatTurn),
         { role: "user", content: message },
       ],
       3000,
@@ -293,12 +297,12 @@ Write only plain words in "reply": never tags, code or tool calls; to look somet
   // A search goes through the same picks engine and hard filters as Picks.
   let picks: Pick[] = [];
   let notice: string | undefined;
-  let options = cleanOptions(parsed.options);
+  let options = freshOptions(cleanOptions(parsed.options), reply, optionsBefore, message);
   // A question always comes with answers to tap (tester, 23 Nov 2026: "Are
   // you after somewhere to eat and drink, something to do, or both?" came
   // with none, though the brief asks for them): when the model leaves them
   // out, a second short call writes them for that question.
-  if (!options.length && asksQuestion(reply) && !asked.length && !parsed.itinerary && !parsed.route?.cities?.length && !parsed.outfit) {
+  if (!options.length && !cleanOptions(parsed.options).length && asksQuestion(reply) && !asked.length && !parsed.itinerary && !parsed.route?.cities?.length && !parsed.outfit) {
     options = await withCosts(db, "ask", () => (askIs({ key: reply, label: "chat options" }), optionsFor(message, reply))).catch((error) => {
       console.error(error);
       return [];
