@@ -124,6 +124,8 @@ export function parseTimings(text: string): Period[] | null {
 
 const PRICES: Record<string, string> = { Free: "PRICE_LEVEL_FREE", $: "PRICE_LEVEL_INEXPENSIVE", $$: "PRICE_LEVEL_MODERATE", $$$: "PRICE_LEVEL_EXPENSIVE", $$$$: "PRICE_LEVEL_VERY_EXPENSIVE" };
 
+const HOST_TAGS = /^(live_music|live music|music|music venue|concert venue|concerts?|concert hall|gigs|live gigs|jazz club|theatre|historic theatre|drama theatre|musical theatre|opera|arena|stadium|auditorium|amphitheatre|cultural centre|cultural center|arts centre|venue|event venue|music hall)$/;
+
 // The kind of place, in Google's words, from its type and tags, so the
 // usual rules (no bars in Things to do, mainly a place to eat) read it the same.
 function typesOf(f: ListFacts): string[] {
@@ -131,6 +133,12 @@ function typesOf(f: ListFacts): string[] {
   // A "Do" place that is really a café or bar by its tags is read as one, so
   // Things to do shows it only for something they're into that happens there
   // (founder, 1 Dec 2026: a café in Things to do).
+  // A "Do" place that only hosts things (a live music venue, a theatre, a
+  // concert hall, an arena) is read as a venue, so Things to do shows it only
+  // through what's on there, as for Google's places (testers, 23 Dec 2026:
+  // "why is it again showing me just venue instead of events within"; 285 of
+  // her Do rows are tagged live_music). A comedy club or cinema stays.
+  if (f.kind === "DO" && [...t].some((x) => HOST_TAGS.test(x)) && ![...t].some((x) => /^(landmark|museum|tour|historic site|architecture)$/.test(x))) return ["event_venue", "point_of_interest"];
   if (f.kind === "DO") return [...t].some((x) => /^(bar|pub|cocktail bar|brewery|lounge|cafe|café|coffee|restaurant)$/.test(x)) || t.has("taste_coffee") ? [[...t].some((x) => /^(bar|pub|cocktail bar|brewery|lounge)$/.test(x)) ? "bar" : "cafe", "food"] : ["tourist_attraction", "point_of_interest"];
   if (f.kind === "DRINK") return t.has("taste_coffee") ? ["coffee_shop", "cafe", "food"] : t.has("taste_tea") ? ["tea_house", "cafe", "food"] : ["bar", "food"];
   // Mainly meat or fish by its tags, read as Google would type it, so a

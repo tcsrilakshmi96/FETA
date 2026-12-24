@@ -377,7 +377,7 @@ export function somewhereToGo(place: Place, category: Category, ok: { foodDrinkO
 // (tester, 30 Nov 2026: "why are these shown to me instead of what is
 // happening there?", Sri Kanteerava Stadium for sports to play, UB City
 // Amphitheatre and Alliance Française for art).
-const HOST_TYPES = /^(stadium|arena|amphitheatre|event_venue|convention_center|auditorium|cultural_center|performing_arts_theater|concert_hall|opera_house|philharmonic_hall)$/;
+const HOST_TYPES = /^(stadium|arena|amphitheatre|event_venue|convention_center|auditorium|cultural_center|performing_arts_theater|concert_hall|opera_house|philharmonic_hall|live_music_venue|dance_hall|community_center|banquet_hall)$/;
 const HOST_WORDS = /\b(stadium|arena|amphitheat(re|er)|auditorium|convention (centre|center)|exhibition (centre|center)|cultural (centre|center)|concert hall|opera house|alliance fran[cç]aise|goethe[- ]institut|max mueller bhavan|ranga ?shankara|ravindra kalakshetra)\b/i;
 export function hostVenue(place: Place) {
   return HOST_TYPES.test(place.primaryType ?? "") || HOST_WORDS.test(place.displayName?.text ?? "");
