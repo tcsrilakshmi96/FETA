@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { City } from "@/lib/cities";
+import { filterLabel } from "@/lib/filters";
 import { QUESTIONS } from "@/lib/onboarding";
 import { CUISINE_SEARCH, LOCAL_TASTING, DAY_PLAN, DEFAULT_DOING, INTEREST_SEARCH, SIDE_SEARCH, TWEAK_SEARCH, type SearchDef } from "@/lib/server/catalog";
 import type { Place } from "@/lib/server/places";
@@ -80,7 +81,7 @@ export function allIntents(taste: Taste, opts: { category: Category; city: City;
     const words = TWEAK_SEARCH[t];
     if (!words) continue;
     const q = food ? words.food : words.doing;
-    out.push({ id: `tweak_${t}`, label: q, reason: `Because you asked for somewhere ${t === "groups" ? "good for groups" : t === "kids" ? "good with kids" : t}.`, query: vegWord(q), def: { searches: [q] }, explicit: true, source: "tweak", food });
+    out.push({ id: `tweak_${t}`, label: q, reason: `Because you asked for ${filterLabel(t).toLowerCase()}.`, query: vegWord(q), def: { searches: [q] }, explicit: true, source: "tweak", food });
   }
   // Hidden bars and rooftops are places to drink: Food & drinks searches
   // them, and so does Things to do when they chose them there (founder,

@@ -189,6 +189,7 @@ export function listPlace(f: ListFacts, city: City, now = new Date()): Place {
       ...(periods ? {} : { hoursUnknown: true }),
       ...(veg === true && f.veg_estimate ? { vegUnconfirmed: true } : {}),
       ...(f.picture && /^https:\/\//.test(f.picture) ? { picture: f.picture } : {}),
+      ...(f.tags.length ? { tags: f.tags.map((t) => t.toLowerCase()) } : {}),
     },
   };
 }

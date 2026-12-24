@@ -55,6 +55,11 @@ export function notionTags(raw: string): string[] {
   return [...new Set(raw.split(/[,;\n]/).map((t) => t.trim().toLowerCase().slice(0, 40)).filter(Boolean))].slice(0, 12);
 }
 
+// Her verifier's yes/no columns (founder, 24 Dec 2026), kept as tags the
+// Filters read like Google's answers (picks.ts); only a Yes counts.
+export const FACT_TAGS: Record<string, string> = { "Kid friendly": "kid friendly", "Pet friendly": "pet friendly", "Good for groups": "groups", "Good for a date": "date", "Outdoor seating": "outdoor seating" };
+export const factTags = (p: Record<string, { select?: { name?: string } | null } | undefined>) => Object.entries(FACT_TAGS).filter(([col]) => p[col]?.select?.name === "Yes").map(([, tag]) => tag);
+
 // The Feta city a row is in: its City, else (a row filed under a country
 // or state, such as "Poland") the city its Area or Venue names in that
 // country, whole or as a part's first or last word ("Krakow - Old Town",
@@ -260,7 +265,8 @@ export async function syncNotionPlaces(db: SupabaseClient, opts: { city?: string
       wait(type === "Shop" ? "Shop (for Style later)" : "no name or type", name || row.id);
       continue;
     }
-    const tags = notionTags(text(p.Tags));
+    const own = notionTags(text(p.Tags));
+    const tags = own.length ? [...new Set([...own, ...factTags(p as never)])] : own;
     if (!tags.length) {
       wait("no tags yet", name);
       continue;

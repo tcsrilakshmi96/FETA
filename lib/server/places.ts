@@ -23,6 +23,18 @@ export type Place = {
   };
   businessStatus?: string;
   servesVegetarianFood?: boolean;
+  // Google's yes/no answers, asked for with servesVegetarianFood (the same
+  // Atmosphere price) while a filter needs them (lib/filters.ts).
+  goodForChildren?: boolean;
+  menuForChildren?: boolean;
+  allowsDogs?: boolean;
+  outdoorSeating?: boolean;
+  goodForGroups?: boolean;
+  liveMusic?: boolean;
+  reservable?: boolean;
+  servesCocktails?: boolean;
+  servesWine?: boolean;
+  accessibilityOptions?: { wheelchairAccessibleEntrance?: boolean };
   addressComponents?: { longText: string; shortText?: string; types?: string[] }[];
   googleMapsUri?: string;
   websiteUri?: string;
@@ -31,7 +43,8 @@ export type Place = {
   // live Google check (list-place.ts): hours it has no timings for, a diet
   // answer that's an estimate, and its own picture.
   // hoursFromGoogle: her place had no hours of its own, so Google's were asked for live.
-  feta?: { listed: true; hoursUnknown?: boolean; hoursFromGoogle?: boolean; vegUnconfirmed?: boolean; picture?: string };
+  // tags: her tags, which the filters read like Google's answers.
+  feta?: { listed: true; hoursUnknown?: boolean; hoursFromGoogle?: boolean; vegUnconfirmed?: boolean; picture?: string; tags?: string[] };
 };
 
 const BASE = "https://places.googleapis.com/v1";
@@ -73,10 +86,12 @@ const FIELDS = [
 ];
 
 // Cheaper "Pro" fields, enough to find an event's venue.
+// Asked for together, one price (Atmosphere): veg, and what the filters check.
+const ATMOSPHERE = ["servesVegetarianFood", "goodForChildren", "menuForChildren", "allowsDogs", "outdoorSeating", "goodForGroups", "liveMusic", "reservable", "servesCocktails", "servesWine", "accessibilityOptions"];
 const LITE_FIELDS = ["id", "displayName", "location", "addressComponents", "googleMapsUri", "photos"];
 
 function fieldMask(prefix: string, needsDiet: boolean, lite = false) {
-  const fields = lite ? LITE_FIELDS : [...FIELDS, ...(needsDiet ? ["servesVegetarianFood"] : [])];
+  const fields = lite ? LITE_FIELDS : [...FIELDS, ...(needsDiet ? ATMOSPHERE : [])];
   return fields.map((f) => prefix + f).join(",");
 }
 

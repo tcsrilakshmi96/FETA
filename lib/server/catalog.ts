@@ -138,6 +138,23 @@ export const TWEAK_SEARCH: Record<string, { food: string; doing: string }> = {
   outdoors: { food: "outdoor seating restaurant", doing: "park" },
   groups: { food: "restaurant good for groups", doing: "group activity" },
   kids: { food: "family friendly restaurant", doing: "things to do with kids" },
+  // The Filters dropdown (lib/filters.ts): each filter is also searched for,
+  // so a list held to it still fills.
+  date: { food: "romantic restaurant", doing: "date night things to do" },
+  pets: { food: "dog friendly cafe", doing: "dog friendly park" },
+  rooftop: { food: "rooftop restaurant", doing: "rooftop" },
+  live_music: { food: "restaurant with live music", doing: "live music" },
+  cocktails: { food: "cocktail bar", doing: "cocktail bar" },
+  lively: { food: "lively bar and restaurant", doing: "lively night out" },
+  type_cafe: { food: "cafe", doing: "cafe" },
+  type_restaurant: { food: "restaurant", doing: "restaurant" },
+  type_bar: { food: "bar", doing: "bar" },
+  type_dessert: { food: "dessert shop", doing: "dessert shop" },
+  type_bakery: { food: "bakery", doing: "bakery" },
+  classes: { food: "cooking class", doing: "workshop or class" },
+  free: { food: "free entry", doing: "free things to do" },
+  outside: { food: "outdoor seating restaurant", doing: "park or outdoor activity" },
+  indoors: { food: "restaurant", doing: "museum or indoor activity" },
 };
 
 // Day plans (a day out, a trip city): the sights and the meals a day

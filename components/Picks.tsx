@@ -16,6 +16,7 @@ import type { PillPart } from "@/components/TopPill";
 import { useToast } from "@/components/Toast";
 import WaitFun from "@/components/WaitFun";
 import { removeFromList, removeTweakLines, savePickAction, saveTweakLines } from "@/lib/db";
+import { filterGroups, filterLabel, toggleFilter } from "@/lib/filters";
 import { loadAnswers, type Answers } from "@/lib/onboarding";
 import { loadWants } from "@/lib/profile";
 import { removeLine } from "@/lib/profile-client";
@@ -74,17 +75,8 @@ function reasonsFor(pick: Pick, distanceText: string): Reason[] {
   return all.filter((r): r is Reason => !!r);
 }
 
-// The Tweak sheet: pick any, tap again to undo. Ids match TWEAKS on the server.
-const TWEAK_OPTIONS = [
-  { id: "quieter", label: "Somewhere quieter" },
-  { id: "cheaper", label: "Cheaper" },
-  { id: "fancier", label: "Fancier" },
-  { id: "closer", label: "Closer" },
-  { id: "outdoors", label: "Outdoors" },
-  { id: "open_later", label: "Open later" },
-  { id: "groups", label: "Better for groups" },
-  { id: "kids", label: "Good with kids" },
-];
+// The Filters dropdown (lib/filters.ts; founder, 24 Dec 2026): groups that
+// fold open, tick any, nothing changes until "Show". Ids match the server.
 
 type Sheet =
   | { type: "details"; pick: Pick }
@@ -94,8 +86,8 @@ type Sheet =
   | { type: "go"; pick: Pick }
   | null;
 
-// Cheaper and Fancier pull opposite ways, so only one at a time.
-const OPPOSITE: Record<string, string> = { cheaper: "fancier", fancier: "cheaper" };
+// Cheaper and Dressy pull opposite ways, so only one at a time.
+const OPPOSITE: Record<string, string> = { cheaper: "fancier", fancier: "cheaper", any_budget: "cheaper" };
 
 
 
@@ -117,7 +109,6 @@ export default function Picks() {
   const [otherWhy, setOtherWhy] = useState("");
   const [tweakNote, setTweakNote] = useState("");
   const [tweakPick, setTweakPick] = useState<string[]>([]);
-  const [withKids, setWithKids] = useState(false);
   const [compact, setCompact] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   // State, not a ref: the header first appears after loading, and must be
@@ -148,7 +139,6 @@ export default function Picks() {
     }
     /* eslint-disable react-hooks/set-state-in-effect -- origin and category are only readable in the browser */
     setOrigin(saved);
-    setWithKids(loadAnswers().who.includes("family_kids"));
     // Opened from a Home cover: /picks?c=experiences&w=weekend.
     // Both ways, every time: Next.js can bring this screen back as it was
     // left (testers: Food & drinks kept opening Things to do).
@@ -372,7 +362,7 @@ export default function Picks() {
               setSheet({ type: "tweak" });
             }}
           >
-            ⚙ Tweak
+            {active?.tweaks.length ? `Filters · ${active.tweaks.length} ▾` : "Filters ▾"}
           </button>
           <button type="button" className={styles.quiet} onClick={() => setSheet({ type: "plan" })}>
             ✦ Plan my evening
@@ -380,7 +370,7 @@ export default function Picks() {
           {/* Tweaks in force: tap ✕ to undo one. */}
           {active?.tweaks.map((t) => (
             <button key={t} type="button" className={`${styles.tool} ${styles.toolOn}`} onClick={() => undoOne(t)} aria-label={`Undo ${t}`}>
-              {TWEAK_OPTIONS.find((o) => o.id === t)?.label ?? t} ✕
+              {filterLabel(t)} ✕
             </button>
           ))}
           {active?.note && (
@@ -590,28 +580,36 @@ export default function Picks() {
       {(sheet?.type === "tweak" || sheet?.type === "reason") && (
         <>
           <div className={styles.dim} onClick={() => setSheet(null)} />
-          <div className={styles.sheet} role="dialog" aria-label={sheet.type === "tweak" ? "Tweak these" : "Why not?"}>
+          <div className={styles.sheet} role="dialog" aria-label={sheet.type === "tweak" ? "Filters" : "Why not?"}>
             {sheet.type === "tweak" ? (
               <>
                 <h2 className={styles.sheetTitle}>
-                  Tweak <strong>these</strong>
+                  <strong>Filters</strong>
                 </h2>
-                <p className={styles.sheetSub}>Tap as many as you like. Tap again to undo.</p>
-                <div className={styles.reasons}>
-                  {TWEAK_OPTIONS.filter((t) => t.id !== "kids" || withKids).map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      aria-pressed={tweakPick.includes(t.id)}
-                      className={tweakPick.includes(t.id) ? styles.reasonOn : ""}
-                      onClick={() =>
-                        setTweakPick(tweakPick.includes(t.id) ? tweakPick.filter((x) => x !== t.id) : [...tweakPick.filter((x) => x !== OPPOSITE[t.id]), t.id])
-                      }
-                    >
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
+                <p className={styles.sheetSub}>Tick as many as you like. Only for this list; your usual stays.</p>
+                {filterGroups(category).map((g) => {
+                  const on = g.options.filter((o) => tweakPick.includes(o.id));
+                  return (
+                    <details key={g.id} className={styles.group} open={on.length > 0 || g.id === "who"}>
+                      <summary>
+                        {g.label} <i>{on.length ? on.map((o) => o.label).join(", ") : "Any"}</i>
+                      </summary>
+                      <div className={styles.reasons}>
+                        {g.options.map((t) => (
+                          <button
+                            key={t.id}
+                            type="button"
+                            aria-pressed={tweakPick.includes(t.id)}
+                            className={tweakPick.includes(t.id) ? styles.reasonOn : ""}
+                            onClick={() => setTweakPick(toggleFilter(tweakPick, t.id, category).filter((x) => x === t.id || x !== OPPOSITE[t.id]))}
+                          >
+                            {t.label}
+                          </button>
+                        ))}
+                      </div>
+                    </details>
+                  );
+                })}
                 <form
                   className={styles.sayIt}
                   onSubmit={(e) => {
@@ -627,7 +625,7 @@ export default function Picks() {
                   disabled={tweakPick.length === 0 && !tweakNote.trim() && !active}
                   onClick={() => tweak(tweakPick, tweakNote.trim() || undefined)}
                 >
-                  {tweakPick.length === 0 && !tweakNote.trim() && active ? "Back to my usual picks" : "Show new places"}
+                  {tweakPick.length === 0 && !tweakNote.trim() && active ? "Back to my usual picks" : category === "food_drinks" ? "Show places" : "Show things"}
                 </button>
               </>
             ) : (

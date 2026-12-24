@@ -22,7 +22,8 @@ import { becauseFor, curate, eventsFirst, KIND_MAX, listOrder, namedPlace, pickF
 import { cityCalendar, eventOver, eventPasses, landsOnSame, searchChip } from "@/lib/server/events";
 import { activityHere, allIntents, planSearches, servesLabels, type Intent } from "@/lib/server/intents";
 import { nearestFirst } from "@/lib/nearest";
-import { applyHardFilters, hostVenue, somewhereToGo, trustedRating, rulesBroken, dietOk, mainlyAvoided, notANightOut, distanceLimitKm, TRIP_OUT_KM, kindOf, mainlyMeat, mainlyNonVeg, popularCap, POPULAR_REVIEWS, weeklyHours, openTonight, type Candidate, type Category, type Pick, type Taste, type Tweak, type When } from "@/lib/server/picks";
+import { FILTER_IDS, filterLabel } from "@/lib/filters";
+import { applyHardFilters, applyTweaks, eventFits, eventsCanMeet, hostVenue, somewhereToGo, trustedRating, rulesBroken, dietOk, mainlyAvoided, notANightOut, distanceLimitKm, TRIP_OUT_KM, kindOf, mainlyMeat, mainlyNonVeg, popularCap, POPULAR_REVIEWS, weeklyHours, openTonight, type Candidate, type Category, type Pick, type Taste, type Tweak, type When } from "@/lib/server/picks";
 import { planEvenings } from "@/lib/plan";
 import { planIsOver, planNight, roomForOne, type NightPlace } from "@/lib/night-plan";
 import { CATALOGUE, fakeDetails } from "@/lib/server/fake-places";
@@ -38,7 +39,7 @@ import { readSpots } from "@/lib/server/style";
 import { listFit, listServes, TAG_IDS, vibeClash, vibeOf } from "@/lib/server/list-tags";
 import { featuredToCheck } from "@/lib/server/engine";
 import { creatorLink } from "@/lib/server/feta-places";
-import { cityOf, googlePlaceId, listSource, minPriceOf, notionTags, ownWebsite, pinOf, POST_LINK } from "@/lib/server/notion-sync";
+import { cityOf, factTags, googlePlaceId, listSource, minPriceOf, notionTags, ownWebsite, pinOf, POST_LINK } from "@/lib/server/notion-sync";
 import { listPlace, parseTimings } from "@/lib/server/list-place";
 import { notionEventLists } from "@/lib/server/notion-events";
 import { leftNotice, limitNotice, resetTime } from "@/lib/limits";
@@ -735,6 +736,7 @@ async function main() {
     creatorLink("YouTube", "https://www.youtube.com/@BingeAndRoam") && "a channel link is allowed",
     creatorLink("YouTube", "javascript:alert(1)//youtube.com/watch?v=abcdef") && "a script link is allowed",
     creatorLink("Instagram", "https://evil.example/instagram.com/p/abcdef") && "another site is allowed",
+    factTags({ "Kid friendly": { select: { name: "Yes" } }, "Pet friendly": { select: { name: "Not sure" } }, "Good for a date": { select: { name: "No" } } }).join() !== "kid friendly" && "her yes/no columns: only a Yes becomes a tag",
     notionTags("South_Indian, dosa ,  filter coffee,dosa") .join() !== "south_indian,dosa,filter coffee" && `tags ${notionTags("South_Indian, dosa ,  filter coffee,dosa").join()}`,
   ].filter(Boolean);
   if (notionFails.length) {
@@ -1006,6 +1008,39 @@ async function main() {
     !planIsOver({ day: "2026-11-24", startMinute: 22 * 60 }, "2026-11-25", 9 * 60) && "yesterday's plan isn't asked about",
     roomForOne(planNight([{ placeId: "d", name: "Dinner Place", area: "", kind: "EAT", light: false, lat: 12.97, lng: 77.6, mapsUri: "" }], 5, 19 * 60), [{ placeId: "e", name: "Another Dinner", area: "", kind: "EAT", light: false, lat: 12.9701, lng: 77.6, mapsUri: "" }], 5) !== null && "Room for dessert offers a second dinner",
   ].filter(Boolean);
+  // Filters (founder, 24 Dec 2026): a filter is a promise, checked from
+  // Google's yes/no answers or her tags; unknown never passes; events stay
+  // only for filters an event can be checked for.
+  {
+    const blr = searchCities("Bengaluru", 1)[0];
+    const at = { location: { latitude: 12.97, longitude: 77.6 }, rating: 4.5, userRatingCount: 300 };
+    const placeWith = (name: string, extra: object, type = "restaurant") => ({ ...(pl(name, type) as object), ...at, ...extra }) as never;
+    const filtered = (tweaks: string[], category: Category = "food_drinks") => ({ taste: applyTweaks({ answers: withDiet("everything"), lines: [], yes: [], no: [] } as unknown as Taste, tweaks), category, when: "tonight" as When, origin: { lat: 12.97, lng: 77.6 }, exclude: new Set<string>(), city: blr, anyHours: true, foodDrinkOk: () => true });
+    const passes = (p: never, tweaks: string[], category: Category = "food_drinks") => applyHardFilters([p], filtered(tweaks, category)).length === 1;
+    const filterFails = [
+      passes(placeWith("Mystery Diner", {}), ["kids"]) && "Kid friendly: a place with no answer passes",
+      !passes(placeWith("Little Ones Cafe", { goodForChildren: true }), ["kids"]) && "Kid friendly: Google's yes is dropped",
+      !passes(placeWith("Paws Cafe", { allowsDogs: true }), ["pets"]) && "Pet friendly: Google's yes is dropped",
+      passes(placeWith("No Dogs Bistro", { allowsDogs: false }), ["pets"]) && "Pet friendly: Google's no passes",
+      !passes({ ...(placeWith("Garden Table", {}) as object), feta: { listed: true, tags: ["pet friendly", "cafe"] } } as never, ["pets"]) && "Pet friendly: her tag doesn't count",
+      passes(placeWith("Corner Pub", {}, "pub"), ["type_cafe"]) && "Café: a pub passes",
+      !passes(placeWith("Bean There", {}, "cafe"), ["type_cafe"]) && "Café: a café is dropped",
+      passes(placeWith("Kebab Corner", { servesVegetarianFood: false }), ["diet_vegetarian"]) && "Veg filter: a place with no veg passes",
+      !passes(placeWith("Pricey Place", { priceLevel: "PRICE_LEVEL_VERY_EXPENSIVE" }), ["any_budget"]) && "Any budget: a pricey place is dropped",
+      passes(placeWith("City Museum", {}, "museum"), ["outside"], "experiences") && "Outdoors: a museum passes",
+      passes(placeWith("Old Fort", {}, "historical_landmark"), ["events_only"], "experiences") && "Events only: a place passes",
+      !eventFits({ title: "Free family storytelling for kids", priceText: "Free" }, ["kids", "free"]) && "a free kids' event doesn't fit Kid friendly + Free",
+      eventFits({ title: "Techno night", priceText: "₹800" }, ["kids"]) && "a techno night fits Kid friendly",
+      eventsCanMeet(["pets"]) && "events stay in a Pet friendly list",
+      !eventsCanMeet(["cheaper", "free"]) && "events leave a Free list",
+      FILTER_IDS.some((id) => !filterLabel(id) || filterLabel(id) === id) && "a filter has no label",
+      FILTER_IDS.includes("halal") && "a halal filter (Feta can't check it; founder, 24 Dec 2026)",
+    ].filter(Boolean);
+    if (filterFails.length) {
+      failed++;
+      console.log(`✗ Filters: ${filterFails.join(", ")}`);
+    } else console.log("✓ Filters: kid and pet friendly, type, veg, budget, outdoors and events only held as promises; events only where they can be checked");
+  }
   if (coreFails.length) {
     failed++;
     console.log(`✗ Core rules: ${coreFails.join(", ")}`);

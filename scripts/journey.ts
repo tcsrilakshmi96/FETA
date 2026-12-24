@@ -398,6 +398,23 @@ async function main() {
       check(korean.test(after) && !korean.test(before), `Turning on ${turnOn} in You brings Korean places to the picks`, `before: ${korean.test(before)}, after: ${korean.test(after)} | ${after.slice(0, 700).replace(/\n/g, " · ")}`);
     }
 
+    // Filters (founder, 24 Dec 2026): the dropdown shows its groups, Kid
+    // and Pet friendly among the Extras, and ticking one shows it as on.
+    {
+      await p.goto(`${BASE}/picks?c=food_drinks`, { waitUntil: "networkidle0" });
+      await p.waitForFunction(() => !/Finding|Looking for the best picks/.test(document.body.innerText), { timeout: 60000 }).catch(() => null);
+      await click(p, /^Filters/);
+      await p.waitForFunction(() => !!document.querySelector("[role=dialog][aria-label=Filters]"), { timeout: 10000 }).catch(() => null);
+      await p.evaluate(() => [...document.querySelectorAll("[role=dialog] summary")].forEach((s) => ((s.parentElement as HTMLDetailsElement).open = true)));
+      const sheet = await p.evaluate(() => (document.querySelector("[role=dialog][aria-label=Filters]") as HTMLElement | null)?.innerText ?? "");
+      const groups = ["Who's it for", "Food", "Feel", "Budget", "Type", "Extras"].filter((g) => !sheet.includes(g));
+      check(groups.length === 0 && /Kid friendly/.test(sheet) && /Pet friendly/.test(sheet) && !/halal/i.test(sheet), "Filters show every group, with Kid and Pet friendly and no halal", `missing: ${groups.join(", ")} | ${sheet.slice(0, 300).replace(/\n/g, " · ")}`);
+      await click(p, /^Kid friendly$/);
+      const pressed = await p.evaluate(() => [...document.querySelectorAll("[role=dialog] button")].find((b) => b.textContent?.trim() === "Kid friendly")?.getAttribute("aria-pressed"));
+      check(pressed === "true", "Ticking Kid friendly turns it on", `aria-pressed: ${pressed}`);
+      await p.evaluate(() => (document.querySelector("[role=dialog]")?.previousElementSibling as HTMLElement | null)?.click());
+    }
+
     // A reload on the picks list shows the list kept on the phone, with no new
     // ask to the server (audit, 24 Nov 2026: the list's first save wiped it).
     {

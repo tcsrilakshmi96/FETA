@@ -4,6 +4,7 @@ import { trustedRating } from "@/lib/server/rating";
 import { eventLinkLabel } from "@/lib/event-links";
 
 import { distanceKm, formatDistance, type City } from "@/lib/cities";
+import { FILTER_IDS, filterLabel } from "@/lib/filters";
 import { spendBounds } from "@/lib/currency";
 import { isVegDiet, optionsFor, QUESTIONS, spendRange, spendText, type Answers } from "@/lib/onboarding";
 import { paidFetch } from "@/lib/server/costs";
@@ -27,6 +28,7 @@ export type Taste = {
   yes: string[]; // swipe card ids the user said "Yes, me" to
   no: string[];
   openLate?: boolean; // the "Open later" tweak
+  filters?: string[]; // filters on for this list (lib/filters.ts), checked place by place
   saved?: string[]; // Feta's reasons for places they saved lately
   skipped?: string[]; // why they skipped places lately ("Too pricey")
   notInto?: string[]; // kinds of place they said no to ("Not into brewpubs" on a skip): Google types, never shown again
@@ -44,23 +46,19 @@ export type Taste = {
 
 // ---------- Tweaks ----------
 
-export const TWEAKS = ["quieter", "cheaper", "fancier", "closer", "outdoors", "open_later", "groups", "kids"] as const;
-export type Tweak = (typeof TWEAKS)[number];
+// The Filters dropdown (lib/filters.ts; founder, 24 Dec 2026): the old
+// tweaks are filters too, under the same ids.
+export const TWEAKS = FILTER_IDS;
+export type Tweak = string;
 
-export const TWEAK_LABELS: Record<Tweak, string> = {
-  quieter: "Somewhere quieter",
-  cheaper: "Cheaper",
-  fancier: "Fancier: dressier, more polished places",
-  closer: "Closer",
-  outdoors: "Outdoors",
-  open_later: "Open later",
-  groups: "Better for groups",
-  kids: "Good with kids",
-};
+export const TWEAK_LABELS: Record<string, string> = Object.fromEntries(FILTER_IDS.map((id) => [id, id === "fancier" ? "Fancier: dressier, more polished places" : filterLabel(id)]));
 
-// Cheaper, Fancier (testers, 13 Nov 2026: "show fancier places"), Closer and
-// Open later change the hard filters for this search;
-// the rest steer the search words and Gemini's choice.
+const DIET_FILTER: Record<string, string> = { diet_vegetarian: "vegetarian", diet_vegetarian_eggs: "vegetarian_eggs", diet_vegan: "vegan", diet_jain: "jain" };
+
+// Cheaper, Fancier (testers, 13 Nov 2026: "show fancier places"), Any
+// budget, Closer, Open later and a diet change the hard filters for this
+// list; the rest are checked place by place (filterBroken), and the
+// searches follow them too (TWEAK_SEARCH).
 export function applyTweaks(taste: Taste, tweaks: Tweak[]): Taste {
   const answers = { ...taste.answers };
   // Cheaper and Fancier move their spend range down or up a level.
@@ -72,10 +70,74 @@ export function applyTweaks(taste: Taste, tweaks: Tweak[]): Taste {
   };
   if (tweaks.includes("cheaper")) answers.spend = shift(-1, ["level_1", "level_2"]);
   if (tweaks.includes("fancier")) answers.spend = shift(1, ["level_4", "level_5"]);
+  if (tweaks.includes("any_budget")) answers.spend = ["depends"];
   if (tweaks.includes("closer")) {
     answers.distance = answers.distance === "city" ? "ride_5km" : answers.distance === "ride_5km" ? "walk_2km" : "closer_1km";
   }
-  return { ...taste, answers, openLate: tweaks.includes("open_later") };
+  const diet = tweaks.map((t) => DIET_FILTER[t]).find(Boolean);
+  if (diet) answers.diet = diet;
+  const filters = tweaks.filter((t) => PLACE_RULES[t]);
+  return { ...taste, answers, openLate: tweaks.includes("open_later"), ...(filters.length ? { filters } : {}) };
+}
+
+// What each filter asks of a place, from Google's own yes/no answers (asked
+// for only while one is on: they're in Google's Atmosphere price, like veg),
+// her tags (a Notion place's facts read as the same answers, list-place.ts),
+// or the place's type. Unknown never passes: a filter is a promise.
+const tagged = (place: Place, re: RegExp) => (place.feta?.tags ?? []).some((t) => re.test(t));
+const typed = (place: Place, re: RegExp) => [place.primaryType ?? "", ...(place.types ?? [])].some((t) => re.test(t));
+const OUTSIDE = /park|garden|beach|hiking|trail|lake|zoo|nature|campground|marina|viewpoint|observation_deck|botanical|playground|farm|vineyard|ski/;
+const PLACE_RULES: Record<string, (place: Place, category: Category) => boolean> = {
+  date: (p) => tagged(p, /^(date|romantic|date night|date spot)$/) || (p.reservable === true && (p.servesWine === true || p.servesCocktails === true)),
+  groups: (p) => p.goodForGroups === true || tagged(p, /^(groups|group|friends|big groups)$/),
+  kids: (p, c) => p.goodForChildren === true || p.menuForChildren === true || tagged(p, /^(family|kids|kid friendly|family friendly|children)$/) || (c === "experiences" && typed(p, /zoo|aquarium|amusement|playground|planetarium|science|children/)),
+  pets: (p) => p.allowsDogs === true || tagged(p, /^(pet friendly|dog friendly|pets|dogs)$/),
+  wheelchair: (p) => p.accessibilityOptions?.wheelchairAccessibleEntrance === true,
+  outdoors: (p) => p.outdoorSeating === true || tagged(p, /^(outdoor|outdoors|outdoor seating|garden|terrace|rooftop|rooftops|al fresco)$/),
+  rooftop: (p) => tagged(p, /^(rooftop|rooftops)$/) || /\b(rooftop|roof top|terrace)\b/i.test(p.displayName?.text ?? ""),
+  live_music: (p) => p.liveMusic === true || tagged(p, /^(live_music|live music|jazz|gigs)$/),
+  bookings: (p) => p.reservable === true,
+  cocktails: (p) => p.servesCocktails === true || typed(p, /cocktail/) || tagged(p, /^(cocktails|cocktail bar|mixology|speakeasy)$/),
+  lively: (p) => typed(p, /^(bar|pub|night_club|cocktail_bar|wine_bar|brewpub|beer_hall|karaoke)$/) || tagged(p, /^(buzzing|lively|night_out|party|nightlife)$/),
+  casual: (p) => !tagged(p, /^(fine dining|dressed_up)$/) && !typed(p, /fine_dining/) && !["PRICE_LEVEL_EXPENSIVE", "PRICE_LEVEL_VERY_EXPENSIVE"].includes(p.priceLevel ?? ""),
+  type_cafe: (p) => typed(p, /^(cafe|coffee_shop|tea_house|cafeteria)$/),
+  type_restaurant: (p) => typed(p, /restaurant$|^(diner|bistro|food_court|steak_house)$/),
+  type_bar: (p) => typed(p, /^(bar|pub|wine_bar|cocktail_bar|brewpub|beer_hall|beer_garden|gastropub|bar_and_grill|lounge_bar)$/),
+  type_dessert: (p) => typed(p, /dessert|ice_cream|confection|chocolate|donut/),
+  type_bakery: (p) => typed(p, /bakery|patisserie/),
+  places_only: () => true,
+  events_only: () => false,
+  classes: (p) => typed(p, /art_studio|workshop|cooking|school|class|dance|yoga|pottery/),
+  free: (p) => p.priceLevel === "PRICE_LEVEL_FREE" || (!p.priceLevel && typed(p, /^(park|city_park|national_park|garden|botanical_garden|beach|hiking_area|historical_landmark|monument|plaza|market|observation_deck)$/)),
+  indoors: (p) => !typed(p, OUTSIDE),
+  outside: (p) => typed(p, OUTSIDE),
+};
+
+// The filters a place doesn't meet, by label.
+export function filtersMissed(place: Place, filters: string[] | undefined, category: Category): string[] {
+  return (filters ?? []).filter((f) => PLACE_RULES[f] && !PLACE_RULES[f](place, category)).map(filterLabel);
+}
+
+// The filters that need Google's yes/no answers (its Atmosphere price).
+const ATMOS = new Set(["date", "groups", "kids", "pets", "wheelchair", "outdoors", "live_music", "bookings", "cocktails"]);
+export const needsAtmosphere = (tweaks: string[]) => tweaks.some((t) => ATMOS.has(t));
+
+// An event can meet only some filters: its price, its words, what it is.
+const EVENT_RULES: Record<string, (text: string, free: boolean) => boolean> = {
+  free: (_t, free) => free,
+  kids: (t) => /\b(kids?|children|family|families|all ages)\b/i.test(t),
+  date: (t) => /\b(date|couples?|romantic|candle ?light|wine)\b/i.test(t),
+  groups: () => true,
+  classes: (t) => /\b(class|classes|workshop|course|lesson|masterclass)\b/i.test(t),
+  events_only: () => true,
+};
+const EVENT_NEUTRAL = new Set(["cheaper", "closer", "any_budget", "open_later"]);
+// Events stay in the list only when every filter on is one an event can be
+// checked for; "Places to go" leaves them out.
+export const eventsCanMeet = (tweaks: string[]) => !tweaks.includes("places_only") && tweaks.every((t) => EVENT_NEUTRAL.has(t) || t in EVENT_RULES);
+export function eventFits(e: { title: string; priceText: string }, tweaks: string[]): boolean {
+  const free = /\bfree\b/i.test(e.priceText) || /^\D*0([.,]0+)?\D*$/.test(e.priceText.trim());
+  return tweaks.every((t) => EVENT_NEUTRAL.has(t) || (EVENT_RULES[t]?.(`${e.title}`, free) ?? false));
 }
 
 // An event found on the web. Its details come from the event's own listing
@@ -482,6 +544,8 @@ export function rulesBroken(place: Place, opts: FilterOpts): Broken[] {
   const km = placeKm(place, opts.origin);
   if (opts.reachKm ? km > opts.reachKm(place) : tooFar(km, answers)) out.push({ why: "far", line: "Further than you usually go" });
   if (priceFit(place, answers, opts.city) === "over") out.push({ why: "price", line: "Above your usual budget" });
+  const missed = filtersMissed(place, opts.taste.filters, opts.category);
+  if (missed.length) out.push({ why: "other", line: `Not known to be: ${missed.join(", ").toLowerCase()}` });
   // Diet applies to every place to eat or drink, also one kept under things
   // to do or in a day plan (testers, 26 Nov 2026: a vegetarian got food
   // places that way); a park has no diet data and isn't checked.

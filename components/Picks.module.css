@@ -948,3 +948,41 @@
 
 /* "Oops, keep it" on Not for you: puts the place back (founder, 29 Nov 2026). */
 .oops { display: block; margin: 12px auto 0; background: none; border: none; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* The Filters dropdown: groups fold open like an accordion. */
+.group {
+  border-bottom: 1px solid rgba(var(--inkRGB), 0.08);
+  padding: 12px 0;
+}
+
+.group summary {
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.group summary::-webkit-details-marker {
+  display: none;
+}
+
+.group summary i {
+  font-style: normal;
+  font-weight: 400;
+  opacity: 0.6;
+  text-align: right;
+}
+
+.group summary i::after {
+  content: " ▾";
+}
+
+.group[open] summary i::after {
+  content: " ▴";
+}
+
+.group .reasons {
+  margin-top: 10px;
+}

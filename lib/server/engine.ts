@@ -36,6 +36,9 @@ import {
   nightAt,
   tonightMeansNow,
   applyTweaks,
+  eventFits,
+  eventsCanMeet,
+  needsAtmosphere,
   TWEAKS,
   popularCap,
   mainlyOf,
@@ -139,7 +142,6 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
   const [userId, [taste, actionsRes]] = await Promise.all([userIdFor(db, token), Promise.all([loadTaste(db, body.trip), db.from("pick_actions").select("place_id, action")])]);
   stamp("signed in, taste loaded");
   if (!userId) return json({ error: "Not signed in" }, 401);
-  const answers = taste.answers;
   const exclude = new Set((actionsRes.data ?? []).map((r) => r.place_id as string));
   // Places they've been to, saved or skipped never come back as picks, the
   // founder's own included (testers, 26 Nov 2026: a place she'd added to
@@ -166,7 +168,6 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
   const originKey = keyFor(body.category);
   const origin = { lat: body.origin.lat, lng: body.origin.lng };
   const small = isSmallCity(city.id);
-  const needsDiet = body.category === "food_drinks" && needsDietCheck(answers);
 
   const { data: recent } = await db
     .from("pick_sets")
@@ -211,6 +212,8 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
   // Lisbon's days had no Belém or castle).
   const wide = body.reach || body.origin.source === "city" || body.dayPlan ? { ...taste, answers: { ...taste.answers, distance: body.reach === "walk" ? "walk_2km" : (body.reach ?? "city") } } : taste;
   const effective = applyTweaks(wide, tweaks);
+  // Google's veg answer, and the yes/no answers a filter needs, in one ask (Atmosphere price).
+  const needsDiet = (body.category === "food_drinks" && needsDietCheck(effective.answers)) || needsAtmosphere(tweaks);
 
   // 1. Recent picks for the same place come back the same: the places and
   //    events shown last time, re-checked live against the hard filters, in
@@ -318,7 +321,7 @@ export async function runPicks(token: string | undefined, input: unknown): Promi
   // (Round 6: Outdoors + Closer, and the top pick was an indoor café 8 km away).
   // A search looks for events of what they typed only.
   const eventKinds = allIntents(effective, { category: body.category, city, tweaks, note, rotation, extra, typed: body.search }).filter((i) => i.explicit && i.source !== "tweak" && (!body.search || i.id === "asked"));
-  const eventsTweakable = tweaks.every((t) => t === "cheaper" || t === "closer");
+  const eventsTweakable = eventsCanMeet(tweaks);
   const eventsFull =
     body.category === "experiences" && need > 1 && !body.trip && (!only || body.search) && eventsTweakable
       ? eventPicks({ db, taste: effective, body, city, origin, exclude, intents: eventKinds, need, rotation }).catch((error) => {
@@ -729,7 +732,7 @@ async function eventPicks(ctx: {
     .filter((s) => s.searchHtml || ("feed" in s && s.feed))
     .map((s) =>
       s.events
-        .filter((e) => eventPasses(e, { when: s.span, timeZone: city.timeZone, maxSpend }) && !ctx.exclude.has(`event:${e.url}`))
+        .filter((e) => eventPasses(e, { when: s.span, timeZone: city.timeZone, maxSpend }) && !ctx.exclude.has(`event:${e.url}`) && eventFits(e, body.tweaks ?? []))
         .map((e) => ({ e, intent: s.intent, span: s.span, searchHtml: s.searchHtml })),
     );
   const lists = kinds.map((k) => bySource.filter((l) => l[0]?.intent === k).flat());
