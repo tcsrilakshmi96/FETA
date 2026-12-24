@@ -259,6 +259,20 @@ async function main() {
       check(/“pottery”/.test(found) && /Clay Studio|Wheel and Kiln/.test(found) && !/Add to your taste/.test(found), "A search for pottery shows a list titled with it, without the taste box", found.slice(0, 600));
       const linesAfter = token ? ((await rest(token, "profile_lines?select=line_key")) as unknown[]).length : 0;
       check(linesAfter === linesBefore, "A search adds nothing to their taste", `${linesBefore} → ${linesAfter} lines`);
+      // ‹ on a search goes back to Search, and ✕ takes a recent search off
+      // (testers, 23 Dec 2026: "search stays even after it's removed").
+      await (await p.$("button[aria-label='Back to Search']"))?.click();
+      await p.waitForFunction(() => location.pathname === "/search", { timeout: 10000 }).catch(() => null);
+      await wait(800);
+      // The box keeps what they typed; emptied, the recent searches show.
+      await p.click("input[type=search]", { clickCount: 3 });
+      await p.keyboard.press("Backspace");
+      await wait(500);
+      const hadRecent = !!(await p.$("button[aria-label='Remove pottery']"));
+      await (await p.$("button[aria-label='Remove pottery']"))?.click();
+      await wait(500);
+      const stillThere = await p.evaluate(() => document.body.innerText.includes("pottery") || (localStorage.getItem("feta.searches") ?? "").includes("pottery"));
+      check(hadRecent && !stillThere, "‹ on a search goes back to Search, and ✕ removes a recent search for good", `${hadRecent} → ${stillThere}`);
       await p.goto(`${BASE}/home`, { waitUntil: "networkidle0" });
       await wait(2500);
       const homeAfter = await p.evaluate(() => Math.round([...document.querySelectorAll("[class*=quad] > *")].at(-1)?.getBoundingClientRect().bottom ?? -1));

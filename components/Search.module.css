@@ -108,6 +108,22 @@
   padding: 0 4px;
 }
 
+.recentRow {
+  display: flex;
+  align-items: center;
+}
+
+.recentRow .recent {
+  flex: 1;
+}
+
+.forget {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 13px;
+  opacity: 0.55;
+}
+
 .field input:focus {
   outline: none;
 }

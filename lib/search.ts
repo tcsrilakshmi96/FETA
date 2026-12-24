@@ -65,6 +65,17 @@ export function recentSearches(): string[] {
     return [];
   }
 }
+// ✕ on a recent search takes it off this phone (testers, 23 Dec 2026:
+// "search stays even after it's removed").
+export function forgetSearch(typed: string): string[] {
+  const left = recentSearches().filter((x) => x !== typed);
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(left));
+  } catch {
+    // Private mode: nothing kept anyway.
+  }
+  return left;
+}
 export function rememberSearch(typed: string) {
   try {
     const t = typed.trim().slice(0, 80);

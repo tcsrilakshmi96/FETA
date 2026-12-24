@@ -4,7 +4,7 @@ import BackArrow from "@/components/BackArrow";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { loadOrigin, type Origin } from "@/lib/origin";
-import { guessSearch, recentSearches, rememberSearch } from "@/lib/search";
+import { forgetSearch, guessSearch, recentSearches, rememberSearch } from "@/lib/search";
 import styles from "./Search.module.css";
 import { passTyped } from "@/lib/typed";
 
@@ -109,9 +109,14 @@ export default function Search() {
             <section className={styles.section}>
               <p className={styles.kick}>Recent</p>
               {recent.map((r) => (
-                <button key={r} type="button" className={styles.recent} onClick={() => go(r)}>
-                  {r}
-                </button>
+                <div key={r} className={styles.recentRow}>
+                  <button type="button" className={styles.recent} onClick={() => go(r)}>
+                    {r}
+                  </button>
+                  <button type="button" className={styles.forget} aria-label={`Remove ${r}`} onClick={() => setRecent(forgetSearch(r))}>
+                    ✕
+                  </button>
+                </div>
               ))}
             </section>
           )}
