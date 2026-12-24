@@ -106,7 +106,7 @@ export function safeWebLink(url: unknown): string | null {
 // The sources shown under a chat reply: only pages the model says it used
 // that its web search really read (never a link it made up), safe ones on a
 // site Feta trusts (her guides, the known ticket and listing sites,
-// Instagram, Google; `trustedEventLink`, as share pages; founder, 24 Dec
+// Instagram; `trustedEventLink`, as share pages; founder, 24 Dec
 // 2026: "trusted sites only"), at most 4, each with the site's name.
 export function webSources(cited: unknown, read: { url: string; title?: string }[]): { url: string; site: string }[] {
   const key = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, "").replace(/[/#?]+$/, "").toLowerCase();
