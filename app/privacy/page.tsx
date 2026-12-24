@@ -89,12 +89,15 @@ export default function Privacy() {
             your area, never your name, email or exact location. If you add inspiration photos in Style, Gemini
             reads them and is asked to describe only the clothes; the photos are kept on your account, seen only by you
             (so they come back when you sign in again), and deleted when you remove them or delete your account.
+            If you type a whole sentence into Search, Gemini reads just those words to work out where, what and when.
           </li>
         </ul>
         <ul>
           <li>
             Venice AI reads your chats with Ask Feta, with a short summary of what you like, to reply and suggest
-            what to remember. It never gets place details from Google.
+            what to remember. It never gets place details from Google. For a question about a price, a menu, tickets
+            or dates, Venice may search the web with words from your question (through its own search partners, not
+            Google), and Feta shows the pages it used.
           </li>
           <li>
             When you type an area, Google Maps suggests matching places from what you type. City names come from
