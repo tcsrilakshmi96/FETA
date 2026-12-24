@@ -8,7 +8,7 @@
 // for a final check before release (about ₹50; ask the founder first). In
 // live mode the expectations that name test places are skipped.
 
-import { asksQuestion, homePicks, plainReply, safeWebLink, tripDays, webSources, withDinner } from "@/lib/ask-rules";
+import { asksQuestion, homePicks, plainReply, safeWebLink, tripDays, tripWide, webSources, withDinner, withoutPromise } from "@/lib/ask-rules";
 import { kindOfPlace } from "@/lib/place-words";
 import type { Place } from "@/lib/server/places";
 import { wholeSentences } from "@/lib/server/trip-plan";
@@ -876,6 +876,15 @@ async function main() {
     tripDays("two nights in Goa") !== 2 && "\"two nights in Goa\" isn't read as 2",
     tripDays("Is Porto rainy in December?") !== 0 && "a question about a place is read as a trip",
     tripDays("Is Kyoto worth a day?") !== 1 && "\"worth a day\" is read as a trip of 2 days or more",
+    // A chat search on a trip reaches across the place (tester, 24 Dec 2026: ski lessons in Gulmarg "more than 15 km away").
+    !tripWide({ lat: 34.05, lng: 74.38, source: "city", city: { id: "srinagar", lat: 34.08, lng: 74.8 } }, "bengaluru", "experiences") && "ski lessons in Gulmarg on a trip keep the everyday 15 km",
+    !tripWide({ lat: 34.05, lng: 74.38, source: "city", city: { id: "srinagar", lat: 34.08, lng: 74.8 } }, "bengaluru", "food_drinks") && "food in a hill town on a trip keeps the everyday 15 km",
+    tripWide({ lat: 51.5, lng: -0.12, source: "city", city: { id: "london", lat: 51.5, lng: -0.12 } }, "bengaluru", "food_drinks") && "dinner in London on a trip reaches 80 km out",
+    tripWide({ lat: 12.97, lng: 77.6, source: "city", city: { id: "bengaluru", lat: 12.97, lng: 77.6 } }, "bengaluru", "experiences") && "a search at home reaches a day trip out",
+    tripWide({ lat: 12.97, lng: 77.64, source: "area", city: { id: "bengaluru", lat: 12.97, lng: 77.6 } }, "bengaluru", "experiences") && "a search near an area at home reaches a day trip out",
+    withoutPromise("Looking for beginner ski lessons in Gulmarg. They'll show just below.") !== "Looking for beginner ski lessons in Gulmarg." && "a chat reply says places will show when none were found",
+    withoutPromise("Here are a few spots for tonight.") !== "" && "\"Here are a few\" stays when nothing was found",
+    withoutPromise("Gulmarg gets busy at Christmas, so book early.") !== "Gulmarg gets busy at Christmas, so book early." && "advice is cut from a reply that found nothing",
     // Web search in Ask (founder, 24 Dec 2026): a source shows only if it is a safe web page its search really read.
     !safeWebLink("https://thevar.sg/menu/") && "a plain web page can't be a chat source",
     safeWebLink("javascript:alert(1)") && "a script link can be a chat source",

@@ -119,3 +119,28 @@ export function webSources(cited: unknown, read: { url: string; title?: string }
   }
   return out;
 }
+
+// A chat search in a place they're travelling to reaches across that place,
+// up to a day trip out (80 km), not their everyday distance at home (tester,
+// 24 Dec 2026: "beginner ski lessons in Gulmarg" on a Kashmir trip found
+// nothing, "more than 15 km away"). Things to do there always (ski slopes,
+// treks and beaches are spread out); food too when the place isn't one of
+// Feta's cities, as its point on the map is only roughly where they'll be
+// (a hill town, a region like Goa). A city on Feta's list keeps the city's
+// own reach for food, so dinner in London isn't 70 km out.
+type Where = { lat: number; lng: number; source: string; city: { id: string; lat: number; lng: number } };
+export function tripWide(origin: Where, homeCityId: string | null | undefined, category: string | undefined): boolean {
+  if (origin.source !== "city" || origin.city.id === homeCityId) return false;
+  const cityItself = origin.lat === origin.city.lat && origin.lng === origin.city.lng;
+  return category === "experiences" || !cityItself;
+}
+
+// A reply written before its search came back can't say the places are
+// coming when none were found (tester, 24 Dec 2026: "They'll show just
+// below" above "The places that fit you are more than 15 km away"): any
+// sentence that says so is dropped, and the reason shows in its place.
+export function withoutPromise(reply: string): string {
+  const sentences = reply.trim().split(/(?<=[.!?])\s+/);
+  const promise = /\b(below|underneath|show(s|ing)? (up|you|here|them)|(will|'ll) (show|appear|pop up|come up)|here (are|is) (a few|some|three|two|the)|take a look|have a look|check (them|these) out)\b/i;
+  return sentences.filter((x) => !promise.test(x)).join(" ").trim();
+}
