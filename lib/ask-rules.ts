@@ -123,16 +123,12 @@ export function webSources(cited: unknown, read: { url: string; title?: string }
 // A chat search in a place they're travelling to reaches across that place,
 // up to a day trip out (80 km), not their everyday distance at home (tester,
 // 24 Dec 2026: "beginner ski lessons in Gulmarg" on a Kashmir trip found
-// nothing, "more than 15 km away"). Things to do there always (ski slopes,
-// treks and beaches are spread out); food too when the place isn't one of
-// Feta's cities, as its point on the map is only roughly where they'll be
-// (a hill town, a region like Goa). A city on Feta's list keeps the city's
-// own reach for food, so dinner in London isn't 70 km out.
-type Where = { lat: number; lng: number; source: string; city: { id: string; lat: number; lng: number } };
-export function tripWide(origin: Where, homeCityId: string | null | undefined, category: string | undefined): boolean {
-  if (origin.source !== "city" || origin.city.id === homeCityId) return false;
-  const cityItself = origin.lat === origin.city.lat && origin.lng === origin.city.lng;
-  return category === "experiences" || !cityItself;
+// nothing, "more than 15 km away"), food and things to do alike (founder,
+// 24 Dec 2026: wider everywhere, Feta's own cities too); nearest still
+// comes first.
+type Where = { source: string; city: { id: string } };
+export function tripWide(origin: Where, homeCityId: string | null | undefined): boolean {
+  return origin.source === "city" && origin.city.id !== homeCityId;
 }
 
 // A reply written before its search came back can't say the places are

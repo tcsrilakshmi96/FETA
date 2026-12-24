@@ -460,7 +460,7 @@ Write only plain words in "reply": never tags, code or tool calls; to look somet
     if (!origin) return { found: [], notice: `I couldn't find ${s.place ?? parsed.trip?.place} on the map. Try a nearby city?` };
     const at = askedTime(s, origin.city);
     // A search in the place they're travelling to reaches across it.
-    const wide = !!s.further || (!nearPick && tripWide(origin, homeCity?.id, s.category));
+    const wide = !!s.further || (!nearPick && tripWide(origin, homeCity?.id));
     const res = await withCosts(db, "ask_search", () => (askIs({ key: [s.category, s.when, s.place ?? "", s.note ?? message, s.tweaks ?? [], s.further ?? false, s.near ?? "", s.instead ?? ""], label: `chat search · ${s.category === "experiences" ? "things to do" : "food"} · ${origin.city.name}` }), runPicks(token, {
         category: s.category === "experiences" ? "experiences" : "food_drinks",
         when: s.when === "weekend" || tripLabel || (at && [0, 6].includes(new Date(`${at.day}T12:00:00Z`).getUTCDay())) ? "weekend" : "tonight",
