@@ -111,8 +111,9 @@ function fromPhone() {
 
 // What a screen shows for a list: the tweaked one when there is one.
 // A place in both lists (a café found for board games and for food) shows
-// once, in the list it's mainly for (tester, 26 Nov 2026: the same place
-// twice, once under Experiences).
+// once, in Food & drinks, which owns it as on the server (tester, 26 Nov
+// 2026: the same place twice, once under Experiences; testers, 23 Dec 2026:
+// every place in Things to do is a "DO" card, so it was never taken out).
 const deduped = new WeakMap<Slot, { food: Slot | undefined; out: Slot }>();
 export function shown(s: State, key: string): Slot | undefined {
   const slot = s.tweaked[key]?.slot ?? s.lists[key];
@@ -122,7 +123,7 @@ export function shown(s: State, key: string): Slot | undefined {
   const hit = deduped.get(slot);
   if (hit && hit.food === food) return hit.out;
   const inFood = new Set([...(food?.picks ?? []), ...(food?.spares ?? [])].map((p) => p.placeId));
-  const keep = (p: Pick) => p.kind === "DO" || p.kind === "EVENT" || !inFood.has(p.placeId);
+  const keep = (p: Pick) => p.kind === "EVENT" || !inFood.has(p.placeId);
   let out = inFood.size && slot.picks.some((p) => !keep(p)) ? { ...slot, picks: slot.picks.filter(keep), spares: slot.spares.filter(keep) } : slot;
   // Home's Eat and Do read as one outing (tester, 26 Nov 2026: a pizza class
   // and a dinner 18 km apart, "technically valid, practically useless"):
