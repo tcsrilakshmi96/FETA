@@ -273,6 +273,22 @@ async function main() {
       await wait(500);
       const stillThere = await p.evaluate(() => document.body.innerText.includes("pottery") || (localStorage.getItem("feta.searches") ?? "").includes("pottery"));
       check(hadRecent && !stillThere, "‹ on a search goes back to Search, and ✕ removes a recent search for good", `${hadRecent} → ${stillThere}`);
+      // A whole sentence is read (founder, 24 Dec 2026): "Feta read it as"
+      // pills for where, what and when, and the words never in the address.
+      await p.type("input[type=search]", "what pottery workshops are on in Chennai this weekend");
+      await p.keyboard.press("Enter");
+      await p.waitForFunction(() => location.pathname === "/picks" && document.body.innerText.includes("Feta read it as"), { timeout: 20000 }).catch(() => null);
+      const readAs = await p.evaluate(() => document.querySelector("section[aria-label='Feta read it as']")?.textContent ?? "");
+      const address = await p.evaluate(() => location.href.toLowerCase());
+      check(/Where\s*Chennai/.test(readAs) && /What\s*pottery workshops/i.test(readAs) && /When\s*This weekend/.test(readAs) && !/pottery|chennai/.test(address), "A sentence in Search shows what Feta read (Chennai, pottery workshops, this weekend), never in the address", `${readAs.slice(0, 200)} | ${address}`);
+      // Changing a pill searches again with it, without reading again.
+      await p.evaluate(() => [...document.querySelectorAll("section[aria-label='Feta read it as'] button")].find((b) => b.textContent?.startsWith("When"))?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+      await wait(300);
+      await p.evaluate(() => [...document.querySelectorAll("section[aria-label='Feta read it as'] button")].find((b) => b.textContent?.trim() === "This week")?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+      await wait(500);
+      const changed = await p.evaluate(() => document.querySelector("section[aria-label='Feta read it as']")?.textContent ?? "");
+      check(/When\s*This week\b/.test(changed) && !/This weekend/.test(changed), "A Feta read it as pill can be changed", changed.slice(0, 200));
+      await p.waitForFunction(() => !document.body.innerText.includes("Finding") && !document.querySelector("[data-waiting]"), { timeout: 60000 }).catch(() => null);
       await p.goto(`${BASE}/home`, { waitUntil: "networkidle0" });
       await wait(2500);
       const homeAfter = await p.evaluate(() => Math.round([...document.querySelectorAll("[class*=quad] > *")].at(-1)?.getBoundingClientRect().bottom ?? -1));
