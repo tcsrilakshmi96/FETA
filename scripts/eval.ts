@@ -393,6 +393,15 @@ const PERSONAS: Persona[] = [
     never: /Ridge Trail Stables/,
   },
   {
+    name: "A trip's day plan stays near the stay: horse riding 38 km away is no trip out (Varkala showed Kollam)",
+    city: "Bengaluru",
+    category: "experiences",
+    when: "weekend",
+    answers: { interests: ["adventures", "adv_riding"] },
+    dayPlan: true,
+    never: /Ridge Trail Stables/,
+  },
+  {
     name: "Day plan (Calicut-style trip day): sights, not only evening places",
     city: "Bengaluru",
     category: "experiences",

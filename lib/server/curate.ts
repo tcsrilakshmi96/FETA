@@ -142,7 +142,10 @@ export async function curate(input: CurateInput): Promise<CurateResult> {
     });
   // A hike or an adventure at the weekend may be a trip out (founder, 21 Nov
   // 2026), searched further and allowed that far only for what it matches.
-  const tripOut = when === "weekend" && !input.at;
+  // Never in a day plan: a trip's days stay near where they're staying
+  // (testers, 23 Dec 2026: a Varkala trip showed Kollam, 37 km away, as a
+  // weekend "trip out" for the outdoors).
+  const tripOut = when === "weekend" && !input.at && !input.dayPlan;
   const reach = (i: Intent) => (tripOut && i.def.far ? Math.max(limit, TRIP_OUT_KM) : limit);
   const searches = [
     ...plan.searched.map((i) => text(i.query, reach(i)).then((r) => add(r, i.id))),
