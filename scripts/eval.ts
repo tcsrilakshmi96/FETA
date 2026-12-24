@@ -8,7 +8,7 @@
 // for a final check before release (about ₹50; ask the founder first). In
 // live mode the expectations that name test places are skipped.
 
-import { asksQuestion, freshOptions, homePicks, plainReply, safeWebLink, tripDays, tripWide, webSearchFor, webSources, withDinner, withoutPromise } from "@/lib/ask-rules";
+import { asksQuestion, freshOptions, homePicks, plainReply, safeWebLink, shortWebReply, tripDays, tripWide, webSearchFor, webSources, withDinner, withoutPromise } from "@/lib/ask-rules";
 import { kindOfPlace } from "@/lib/place-words";
 import type { Place } from "@/lib/server/places";
 import { wholeSentences } from "@/lib/server/trip-plan";
@@ -894,6 +894,8 @@ async function main() {
     !tripWide({ source: "city", city: { id: "london" } }, "bengaluru") && "dinner in London on a trip keeps the everyday 15 km (founder: wider everywhere)",
     tripWide({ source: "city", city: { id: "bengaluru" } }, "bengaluru") && "a search at home reaches a day trip out",
     tripWide({ source: "area", city: { id: "bengaluru" } }, "bengaluru") && "a search near an area at home reaches a day trip out",
+    shortWebReply("Thevar's tasting menu is about S$268. That's from their site. Prices can change. Book ahead. It fills up on weekends. Ask for the counter.").split(/(?<=\.)\s+/).length !== 4 && "a web answer in Ask runs past 4 sentences",
+    shortWebReply("About Rs. 500 a head. It's from LBB. Prices change.") !== "About Rs. 500 a head. It's from LBB. Prices change." && "\"Rs. 500\" is cut as a sentence in a web answer",
     withoutPromise("Looking for beginner ski lessons in Gulmarg. They'll show just below.") !== "Looking for beginner ski lessons in Gulmarg." && "a chat reply says places will show when none were found",
     withoutPromise("Here are a few spots for tonight.") !== "" && "\"Here are a few\" stays when nothing was found",
     withoutPromise("Gulmarg gets busy at Christmas, so book early.") !== "Gulmarg gets busy at Christmas, so book early." && "advice is cut from a reply that found nothing",

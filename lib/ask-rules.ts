@@ -133,6 +133,15 @@ export function tripWide(origin: Where, homeCityId: string | null | undefined): 
   return origin.source === "city" && origin.city.id !== homeCityId;
 }
 
+// A reply that used the web stays short (founder, 24 Dec 2026: answers with
+// web results read long): its first 4 sentences, the figure and where it's
+// from first, as the brief asks. A sentence ends at . ! or ? before a
+// capital, so "Rs. 500" or "approx. 2" isn't cut.
+export function shortWebReply(reply: string, max = 4): string {
+  const sentences = reply.trim().split(/(?<=[.!?])\s+(?=[A-Z"“‘(])/);
+  return sentences.length <= max ? reply.trim() : sentences.slice(0, max).join(" ").trim();
+}
+
 // A reply written before its search came back can't say the places are
 // coming when none were found (tester, 24 Dec 2026: "They'll show just
 // below" above "The places that fit you are more than 15 km away"): any
