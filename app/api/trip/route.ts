@@ -2,7 +2,7 @@ import { cityById } from "@/lib/server/cities";
 import { limitNoticeHere, overBudget, withCosts } from "@/lib/server/costs";
 import { userDb, userIdFor } from "@/lib/server/taste";
 import { parseRange, stayRange } from "@/lib/stay-budget";
-import { cleanRoute, estimateTransport, tripTitle, findStays, planCityDays, stopPhotos, type SavedDay, type Stay, type Trip } from "@/lib/server/trip";
+import { cleanRoute, estimateTransport, tripTitle, findStays, planCityDays, savedDay, stopPhotos, type SavedDay, type Stay, type Trip } from "@/lib/server/trip";
 import { editStop, tripChat } from "@/lib/server/trip-edit";
 
 // Search, AI and photos can take a while; the default cut-off is shorter.
@@ -167,12 +167,7 @@ export async function POST(request: Request) {
     if (!result) return Response.json({ itinerary: null, notice: "Couldn't reach Google Maps just now. Try again in a minute." }, { status: 502 });
     // Kept on the trip, so it shows when they open the trip again.
     if (result.itinerary) {
-      const kept: SavedDay[] = result.itinerary.days.map((d) => ({
-        date: d.date,
-        label: d.label,
-        stops: d.stops.map((st) => ({ time: st.time, slot: st.slot, placeId: st.pick.placeId, kind: st.pick.kind, ...(st.travel ? { travel: st.travel } : {}) })),
-        ...(d.back ? { back: d.back } : {}),
-      }));
+      const kept: SavedDay[] = result.itinerary.days.map(savedDay);
       const before = (trip.days ?? {})[String(index)] ?? [];
       await save({ days: { ...(trip.days ?? {}), [String(index)]: [...before.filter((d) => !kept.some((k) => k.date === d.date)), ...kept] } });
     }

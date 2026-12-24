@@ -14,7 +14,7 @@ import type { Place } from "@/lib/server/places";
 import { wholeSentences } from "@/lib/server/trip-plan";
 import { buildItinerary } from "@/lib/server/itinerary";
 import { parseRange, stayKind, stayRange } from "@/lib/stay-budget";
-import { cleanRoute, tripStart } from "@/lib/server/trip";
+import { cleanRoute, savedDay, tripStart } from "@/lib/server/trip";
 import { hotelPricesLink, stayDates, stayGuests } from "@/lib/trip-links";
 import { EMPTY_ANSWERS, QUESTIONS, type Answers } from "@/lib/onboarding";
 import { CUISINE_SEARCH, INTEREST_SEARCH, SIDE_SEARCH } from "@/lib/server/catalog";
@@ -943,6 +943,14 @@ async function main() {
     // A stop keeps its place on the map, so its photo shows on the route (testers, 23 Dec 2026); nothing else is kept as one.
     cleanRoute({ cities: [{ name: "Kochi", nights: 2, placeId: "ChIJv8a-SlENCDsRkkGEpcqC1Qs" }] }).cities[0].placeId !== "ChIJv8a-SlENCDsRkkGEpcqC1Qs" && "a route stop loses its place on the map",
     "placeId" in cleanRoute({ cities: [{ name: "Kochi", nights: 2, placeId: "https://example.com/x y" }] }).cities[0] && "a route stop keeps something that isn't a place ID",
+    // A trip day keeps why each stop is there, and an empty day says why (testers, 23 Dec 2026: "it's not showing what why?").
+    (() => {
+      const withWhy = { ...dayPicks[10], because: "Because you chose Culture and history" };
+      const kept = savedDay(buildItinerary([withWhy], { start: "2026-11-28", days: 1, place: "Lisbon" }).days[0]);
+      const mondaysOnly = { ...dayPicks[9], hours: [[1, 0, 24 * 60]] as [number, number, number][] };
+      const sat = buildItinerary([mondaysOnly], { start: "2026-11-28", days: 1, place: "Lisbon", hotel: { lat: 38.72, lng: -9.15 } }).days[0];
+      return kept.stops[0]?.because !== "Because you chose Culture and history" ? "a trip day forgets why a stop is there" : (sat.stops.length || !/open on Saturdays/.test(sat.why ?? "")) && "an empty trip day doesn't say why";
+    })(),
     // A stay's "Check prices" opens Google Hotels for that stop's own nights and people (testers, 23 Dec 2026); never a price of Feta's.
     (() => {
       const trip = { start_date: "2027-03-10", who: "partner", cities: [{ nights: 2 }, { nights: 3 }] };

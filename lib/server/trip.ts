@@ -39,8 +39,22 @@ export type Stay = {
   lat?: number;
   lng?: number;
 };
-// A planned day as kept on the trip: place IDs, times and Feta's words.
-export type SavedDay = { date: string; label: string; stops: { time: string; slot: string; placeId: string; kind: string; travel?: string }[]; back?: string };
+// A planned day as kept on the trip: place IDs, times and Feta's words:
+// why each stop is there ("Because you love…", made with the plan) and why
+// a day is empty (testers, 23 Dec 2026: "it's not showing what why?").
+export type SavedStop = { time: string; slot: string; placeId: string; kind: string; travel?: string; because?: string };
+export type SavedDay = { date: string; label: string; stops: SavedStop[]; back?: string; why?: string };
+
+// An itinerary's day as kept on the trip.
+export function savedDay(d: Itinerary["days"][number]): SavedDay {
+  return {
+    date: d.date,
+    label: d.label,
+    stops: d.stops.map((st) => ({ time: st.time, slot: st.slot, placeId: st.pick.placeId, kind: st.pick.kind, ...(st.travel ? { travel: st.travel } : {}), ...(st.pick.because ? { because: st.pick.because.slice(0, 140) } : {}) })),
+    ...(d.back ? { back: d.back } : {}),
+    ...(d.why ? { why: d.why } : {}),
+  };
+}
 
 export type Trip = {
   id: string;

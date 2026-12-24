@@ -358,6 +358,12 @@ export default function TripSteps({ id, step, onStop }: { id: string; step: Trip
       )}
       {shown && (
         <div className={styles.day}>
+          {/* An empty day says why, never a blank (testers, 23 Dec 2026). */}
+          {shown.stops.length === 0 && (
+            <p className={styles.emptyDay}>
+              <b>Nothing on {shown.label} yet.</b> {shown.why ?? "Add something below, or ask in the chat."}
+            </p>
+          )}
           {shown.stops.map((st, k) => {
             const p = places[st.placeId];
             return (
@@ -376,6 +382,8 @@ export default function TripSteps({ id, step, onStop }: { id: string; step: Trip
                     <b>{p?.name ?? "…"}</b>
                   )}
                   {p?.area && <small>{p.area}</small>}
+                  {/* Why it's there: the reason made with the plan, else how far it is (testers, 23 Dec 2026). */}
+                  {st.because ? <small className={styles.stopWhy}>{st.because}</small> : st.travel && <small className={styles.stopWhy}>{st.travel} from {k === 0 ? "your stay" : "the stop before"}</small>}
                   <span className={styles.stopActs}>
                     <button type="button" disabled={!!busy} onClick={() => edit("swap", k)}>
                       {busy === `swap${k}` ? "Finding…" : "Swap"}
@@ -406,7 +414,7 @@ export default function TripSteps({ id, step, onStop }: { id: string; step: Trip
             </form>
           ) : (
             <button type="button" className={styles.addStop} disabled={!!busy} onClick={() => setAdding(true)}>
-              {busy === "add" ? "Finding something…" : "＋ Add something to this day"}
+              {busy === "add" ? "Finding something…" : shown.stops.length ? "＋ Add something to this day" : "＋ Add something"}
             </button>
           )}
         </div>

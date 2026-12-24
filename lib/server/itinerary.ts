@@ -12,7 +12,9 @@ import { brandOf, neverAPickType, type Pick } from "@/lib/server/picks";
 // stop before it. Today starts from now; a day from a hotel ends back there.
 
 export type ItineraryStop = { time: string; slot: string; pick: Pick; travel?: string };
-export type ItineraryDay = { label: string; date: string; stops: ItineraryStop[]; back?: string };
+// why: a day with no stops says why in Feta's own words, never a blank
+// (testers, 23 Dec 2026: "In the days it's off like it's not showing what why?").
+export type ItineraryDay = { label: string; date: string; stops: ItineraryStop[]; back?: string; why?: string };
 export type Itinerary = { title: string; days: ItineraryDay[] };
 
 const SLOTS = [
@@ -78,6 +80,19 @@ function eventMinutes(p: Pick) {
 // its history and culture, intents.ts): each day leads with one when it can.
 const SIGHTS = ["plan_sights", "plan_heritage"];
 
+// Why a day has nothing on it, from what was found: too late today, every
+// place already on another day, nothing open for the rest of today, or
+// nothing found open that weekday.
+const WEEKDAYS = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
+export function emptyWhy(picks: Pick[], used: Set<string>, weekday: number, from: number | undefined, hotel: boolean): string {
+  const near = hotel ? "near your stay" : "nearby";
+  if (from !== undefined && from > LAST_START) return "It's too late in the day to fit anything in.";
+  const left = picks.filter((p) => !used.has(p.placeId) && !p.event);
+  if (!left.length) return `Every place Feta found ${near} is already on another day.`;
+  if (from !== undefined) return `Nothing Feta found ${near} is open for the rest of today.`;
+  return `Nothing Feta found ${near} is open on ${WEEKDAYS[weekday]}.`;
+}
+
 // from: on the first day, the earliest a stop may start (now, when the plan
 // starts today). hotel: where they're staying, so the day starts and ends there.
 export function buildItinerary(picks: Pick[], opts: { start: string; days: number; place: string; from?: number; hotel?: { lat: number; lng: number } | null }): Itinerary {
@@ -119,7 +134,8 @@ export function buildItinerary(picks: Pick[], opts: { start: string; days: numbe
     }
     // Back to the hotel at the end of the day.
     const home = opts.hotel && stops.length ? kmBetween(last, opts.hotel) : null;
-    days.push({ label: new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" }).format(date), date: iso, stops, ...(home !== null ? { back: `${travelLine(home)} back to your hotel` } : {}) });
+    const why = stops.length ? undefined : emptyWhy(picks, used, weekday, d === 0 ? opts.from : undefined, !!opts.hotel);
+    days.push({ label: new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" }).format(date), date: iso, stops, ...(home !== null ? { back: `${travelLine(home)} back to your hotel` } : {}), ...(why ? { why } : {}) });
   }
   return { title: opts.days > 1 ? `${opts.days} days in ${opts.place}` : `A day in ${opts.place}`, days };
 }

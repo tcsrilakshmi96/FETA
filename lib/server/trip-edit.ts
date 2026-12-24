@@ -89,7 +89,7 @@ export async function editStop(token: string, trip: Trip, e: StopEdit): Promise<
     if (!old) return { days: trip.days };
     const pick = await findFor(token, trip, e.index, near, e.date, minutes(old.time), old.slot, e.wish);
     if (!pick) return { days: trip.days, notice: `Nothing else open for ${old.slot.toLowerCase()} near there${e.wish ? ` that fits "${e.wish}"` : ""}.` };
-    day.stops[e.stop!] = { ...old, placeId: pick.placeId, kind: pick.kind, travel: undefined };
+    day.stops[e.stop!] = { time: old.time, slot: old.slot, placeId: pick.placeId, kind: pick.kind, ...(pick.because ? { because: pick.because.slice(0, 140) } : {}) };
     return { days: save(day), pick };
   }
   // Add: after the last stop (or the evening), for what they typed.
@@ -98,7 +98,8 @@ export async function editStop(token: string, trip: Trip, e: StopEdit): Promise<
   const slot = start >= 21 * 60 ? "After dinner" : start >= 18 * 60 ? "Evening" : start >= 15 * 60 ? "Afternoon" : "Morning";
   const pick = await findFor(token, trip, e.index, near, e.date, start, slot, e.wish || undefined);
   if (!pick) return { days: trip.days, notice: `Nothing open near there${e.wish ? ` for "${e.wish}"` : ""} that day.` };
-  day.stops.push({ time: clock(start), slot: e.wish ? e.wish.slice(0, 30) : slot, placeId: pick.placeId, kind: pick.kind });
+  day.stops.push({ time: clock(start), slot: e.wish ? e.wish.slice(0, 30) : slot, placeId: pick.placeId, kind: pick.kind, ...(pick.because ? { because: pick.because.slice(0, 140) } : {}) });
+  delete day.why;
   return { days: save(day), pick };
 }
 

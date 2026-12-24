@@ -454,6 +454,20 @@
   color: rgba(var(--inkRGB), 0.8);
 }
 
+/* Why a stop is on the day, and why a day is empty. */
+.stop small.stopWhy {
+  color: var(--roseText);
+}
+
+.emptyDay {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--sheet);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
 .addStop {
   min-height: 44px;
   border-radius: 14px;
