@@ -3,7 +3,8 @@ import { cityById } from "@/lib/server/cities";
 import { askIs, limitNoticeHere, overBudget, withCosts } from "@/lib/server/costs";
 import { makeLooks, recentPieces, swapPiece, type LookAsk, styleGuide } from "@/lib/server/style";
 import { userDb, userIdFor } from "@/lib/server/taste";
-import { SLOTS, WHERES, styleById, type Look, type LookFor, type Slot, type Where } from "@/lib/style";
+import { SLOTS, WHERES, budgetLabels, styleById, type Look, type LookFor, type Slot, type Where } from "@/lib/style";
+import type { Currency } from "@/lib/currency";
 
 // Two Gemini calls at most (a look redone once) fit inside this (founder,
 // 23 Nov 2026: at 45 s a slow redo was cut off: "couldn't put looks together").
@@ -48,6 +49,15 @@ function lookOf(x: unknown): Look | null {
   };
 }
 
+// Their clothes budget per piece in words ("₹1,000–3,000"), so every piece
+// is one they'd buy (testers, 23 Dec 2026: the budget never reached the looks).
+function budgetWords(levels: string[], currency: string | null | undefined): string | null {
+  if (!levels.length || !currency) return null;
+  const labels = budgetLabels(currency as Currency);
+  const picked = levels.map((l) => labels[Number(l.slice(1)) - 1]).filter(Boolean);
+  return picked.length ? picked.join(" or ") : null;
+}
+
 export async function POST(request: Request) {
   const token = request.headers.get("authorization")?.replace(/^Bearer /, "");
   const db = token ? userDb(token) : null;
@@ -70,7 +80,9 @@ export async function POST(request: Request) {
     db.from("style_sets").select("looks, chosen").not("chosen", "is", null).order("chosen_at", { ascending: false }).limit(8),
     db.from("style_sets").select("looks").gte("day", weekAgo).order("created_at", { ascending: false }).limit(14),
   ]);
-  const styles: string[] = (p?.styles ?? []).filter((s: string) => styleById(s)).slice(0, 6);
+  // Every style they chose takes its turn (testers, 23 Dec 2026: only the
+  // first 6 were ever used).
+  const styles: string[] = (p?.styles ?? []).filter((s: string) => styleById(s)).slice(0, 37);
   if (!styles.length) return Response.json({ error: "No styles" }, { status: 400 });
   if (!FAKE && (await overBudget(db))) return Response.json({ notice: await limitNoticeHere("style"), limited: true });
   const ask: LookAsk = {
@@ -83,6 +95,7 @@ export async function POST(request: Request) {
     wardrobe: (p?.wardrobe ?? []).slice(0, 30),
     usuals: ((loved ?? []) as unknown as { brands: { name: string } | null }[]).map((r) => r.brands?.name).filter((n): n is string => !!n),
     cues: (p?.cues ?? []).slice(0, 8),
+    budget: budgetWords(p?.budget ?? [], p?.currency),
     worn: ((worn ?? []) as { looks: Look[]; chosen: number }[]).map((r) => r.looks?.[r.chosen]?.title).filter((x): x is string => !!x),
     off: (p?.off_notes ?? []).slice(-6),
     avoid: (Array.isArray(body.avoid) ? body.avoid : []).slice(0, 9).map((a) => t(a, 160)),
