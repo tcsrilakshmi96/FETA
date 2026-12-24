@@ -2,7 +2,7 @@
 
 import { firstSlotName } from "@/lib/slot-label";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import CheesePull, { whatsNew } from "@/components/CheesePull";
 import WhereSheet from "@/components/WhereSheet";
 import LetsGo from "@/components/LetsGo";
@@ -101,6 +101,7 @@ const OPPOSITE: Record<string, string> = { cheaper: "fancier", fancier: "cheaper
 
 export default function Picks() {
   const router = useRouter();
+  const address = useSearchParams();
   const toast = useToast();
   const [origin, setOrigin] = useState<Origin | null>(null);
   const [whereOpen, setWhereOpen] = useState(false);
@@ -152,7 +153,10 @@ export default function Picks() {
     // Opened from a Home cover: /picks?c=experiences&w=weekend.
     // Both ways, every time: Next.js can bring this screen back as it was
     // left (testers: Food & drinks kept opening Things to do).
-    const params = new URLSearchParams(window.location.search);
+    // Read from the address each time it changes, so a search left behind
+    // never stays when the list is opened again (testers, 23 Dec 2026:
+    // "search stays even after it's removed").
+    const params = new URLSearchParams(address.toString());
     setWhen(params.get("w") === "weekend" ? "weekend" : "tonight");
     setSearch(typedFrom(params)?.trim().slice(0, 80) || null);
     let c = params.get("c");
@@ -163,7 +167,7 @@ export default function Picks() {
     }
     setCategory(c === "experiences" ? "experiences" : "food_drinks");
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [router]);
+  }, [router, address]);
 
   // Picks are kept per place you're searching from, so a new area loads fresh.
   const keyOf = useCallback((o: Origin, w: When, c: Category) => (search ? searchKey(o, w, c, search) : slotKey(o, w, c)), [search]);
@@ -336,7 +340,7 @@ export default function Picks() {
         </div>
 
         <div className={styles.titleRow}>
-          <button type="button" className={styles.back} aria-label={search ? "Back to Search" : "Back to Home"} onClick={() => (search ? router.push("/search") : router.push("/home"))}>
+          <button type="button" className={styles.back} aria-label={search ? "Back to Search" : "Back to Home"} onClick={() => (search && window.history.length > 1 ? router.back() : router.push(search ? "/search" : "/home"))}>
             ‹
           </button>
           <h1 className={styles.title}>
