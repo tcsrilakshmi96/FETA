@@ -96,13 +96,18 @@ export default function Style() {
     setBusy(true);
     const day = next.tomorrow ? cityDay(1) : cityDay();
     const kept = await loadSet(day, next.key).catch(() => null);
-    if (kept?.looks.length) {
+    // The day's looks come back free while they're still in their styles;
+    // once they've changed their styles, a new set is made (testers, 23 Dec
+    // 2026: "getting same recommendations, are the style inputs even
+    // heard?"). A look they chose to wear always stays.
+    const stillTheirs = (k: LookSet) => k.chosen !== null || k.looks.every((l) => profile?.styles.includes(l.style));
+    if (kept?.looks.length && stillTheirs(kept)) {
       setSet(kept);
       setLi(keptIndex(kept));
       setBusy(false);
       return;
     }
-    await make(next, day, 0, []);
+    await make(next, day, kept ? kept.setNo + 1 : 0, []);
   }
 
   async function make(next: LookFor, day: string, setNo: number, avoidLooks: string[]) {
