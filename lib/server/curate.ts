@@ -156,7 +156,9 @@ export async function curate(input: CurateInput): Promise<CurateResult> {
   // 3. Hard filters, then what each place matches.
   const matched = (p: Place) => {
     const from = found.get(p.id)?.from ?? new Set<string>();
-    return looked.filter((i) => listMatch(p, i, from.has(i.id))).map((i) => i.id);
+    // A place never counts for something that is events only here (live
+    // music in Things to do): it shows only through what's on.
+    return looked.filter((i) => !venueless(i) && listMatch(p, i, from.has(i.id))).map((i) => i.id);
   };
   const filterOpts: FilterOpts = {
     taste,

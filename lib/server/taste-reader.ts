@@ -25,6 +25,7 @@ export type Read = { label: string; query: string; from: "said" | "loved" };
 // Things to do, "Because you love cocktail bars").
 const PLACE_TO_EAT = /\b(caf[eé]s?|coffee( shops?)?|bars?|pubs?|restaurants?|bistros?|brunch|bakery|bakeries|eater(y|ies)|lounges?|brewer(y|ies)|food|dining|diners?)\b/i;
 export const forThingsToDo = (r: { label: string; query: string }) => !PLACE_TO_EAT.test(`${r.label} ${r.query}`) || AT_A_BAR.test(`${r.label} ${r.query}`);
+const EVENTS_ONLY = /\b(live music|gigs?|concerts?|jazz)\b/i;
 export const AT_A_BAR = /\b(karaoke|board games?|comedy|stand[- ]?up|jazz|live music|open mic|trivia|quiz|gigs?)\b/i;
 
 const memo = new Map<string, { at: number; reads: Read[] }>();
@@ -71,7 +72,9 @@ export async function readTaste(taste: Taste, city: City, category: Category): P
     reason: r.from === "said" ? `Because you said you love ${inSentence(r.label)}.` : `Because you love ${inSentence(r.label)}${/s$/i.test(r.label) ? "" : " places"}.`,
     query: r.query,
     // A thing to do that happens in a bar or café ("karaoke", "board games").
-    def: { searches: [r.query], foodDrink: !food && AT_A_BAR.test(r.query) },
+    // Live music in their own words is events only, as the chip is (founder,
+    // 30 Nov 2026; testers, 23 Dec 2026: a venue instead of what's on there).
+    def: { searches: [r.query], foodDrink: !food && AT_A_BAR.test(r.query), ...(!food && EVENTS_ONLY.test(`${r.label} ${r.query}`) ? { eventsOnly: true } : {}) },
     explicit: true,
     source: r.from === "said" ? "typed" : "loved",
     food,
