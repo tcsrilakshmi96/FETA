@@ -59,7 +59,7 @@ export default function TripSteps({ id, step, onStop }: { id: string; step: Trip
   const [addWish, setAddWish] = useState("");
   // What each stop on the trip is, from the plans made here, else read live
   // (name and area, about ₹1.7 each) for the day on screen.
-  const [places, setPlaces] = useState<Record<string, { name: string; area?: string; pick?: Pick }>>({});
+  const [places, setPlaces] = useState<Record<string, { name: string; area?: string; pick?: Pick; photo?: Pick["photo"] }>>({});
   const learn = (picks: Pick[]) => setPlaces((m) => ({ ...m, ...Object.fromEntries(picks.map((p) => [p.placeId, { name: p.name, area: p.area, pick: p }])) }));
   const [notice, setNotice] = useState("");
   const [home, setHome] = useState<City | null>(null);
@@ -122,13 +122,21 @@ export default function TripSteps({ id, step, onStop }: { id: string; step: Trip
   useEffect(() => {
     if (!missing) return;
     let live = true;
-    Promise.all(missing.split(",").map((pid) => livePlace(pid).then((p) => (p ? ([pid, { name: p.name, area: p.area }] as const) : null)))).then((found) => {
-      if (live) setPlaces((m) => ({ ...m, ...Object.fromEntries(found.filter((x): x is NonNullable<typeof x> => !!x)) }));
+    const ids = missing.split(",");
+    // Their photos too, as signed references fetched once on screen (testers, 23 Dec 2026: a reopened trip lost its photos).
+    Promise.all([Promise.all(ids.map((pid) => livePlace(pid))), tripAction<{ places?: Record<string, string> }>({ id, action: "photos", places: ids })]).then(([found, refs]) => {
+      if (!live) return;
+      const got = ids.flatMap((pid, i) => {
+        const p = found[i];
+        const ref = refs?.places?.[pid];
+        return p ? [[pid, { name: p.name, area: p.area, ...(ref ? { photo: { uri: "", ref, credit: "" } } : {}) }] as const] : [];
+      });
+      setPlaces((m) => ({ ...m, ...Object.fromEntries(got) }));
     });
     return () => {
       live = false;
     };
-  }, [missing]);
+  }, [missing, id]);
 
   if (!trip)
     return (
@@ -370,7 +378,7 @@ export default function TripSteps({ id, step, onStop }: { id: string; step: Trip
               <div key={`${st.placeId}${k}`} className={styles.stop}>
                 <span className={styles.at}>{st.time}</span>
                 <span className={styles.stayPic} style={{ width: 56, height: 56 }}>
-                  {p?.pick?.photo && <PickPhoto photo={p.pick.photo} />}
+                  {(p?.pick?.photo ?? p?.photo) && <PickPhoto photo={(p?.pick?.photo ?? p?.photo)!} />}
                 </span>
                 <div>
                   <small>{st.slot}</small>

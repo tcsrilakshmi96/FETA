@@ -4,6 +4,7 @@ import { userDb, userIdFor } from "@/lib/server/taste";
 import { parseRange, stayRange } from "@/lib/stay-budget";
 import { cleanRoute, estimateTransport, tripTitle, findStays, planCityDays, savedDay, stopPhotos, type SavedDay, type Stay, type Trip } from "@/lib/server/trip";
 import { editStop, tripChat } from "@/lib/server/trip-edit";
+import { placePhotoRef } from "@/lib/server/photo-ref";
 
 // Search, AI and photos can take a while; the default cut-off is shorter.
 export const maxDuration = 300; // background work started here (a city's guide posts read, up to 3 min) must finish to be counted (audit, 24 Nov 2026)
@@ -28,6 +29,7 @@ type Body = {
   hotel?: { lat?: number; lng?: number } | null;
   home?: string | null; // their city id, for the currency
   only?: number[]; // stays: just these places (the phone has the rest)
+  places?: string[]; // photos: the trip's own day stops, by place ID
 };
 
 export async function POST(request: Request) {
@@ -60,6 +62,14 @@ export async function POST(request: Request) {
 
   // A photo for each stop on the route: stops not yet on the map are looked
   // up once and kept (about ₹3 each); past today's limit, only those already known.
+  // A reopened trip's day stops get their photos back the same way (signed
+  // references, free; each photo fetched on screen, about ₹1): only stops on
+  // this trip's days (testers, 23 Dec 2026: a reopened trip had no photos).
+  if (body.action === "photos" && Array.isArray(body.places)) {
+    const onTrip = new Set(Object.values(trip.days ?? {}).flatMap((ds) => ds.flatMap((d) => d.stops.map((s) => s.placeId))));
+    const ids = body.places.filter((p): p is string => typeof p === "string" && onTrip.has(p) && /^[A-Za-z0-9_-]{10,300}$/.test(p)).slice(0, 30);
+    return Response.json({ places: Object.fromEntries(ids.map((p) => [p, placePhotoRef(p)])) });
+  }
   if (body.action === "photos") {
     const lookUp = !(await overBudget(db));
     const r = await withCosts(db, "trip_photos", () => stopPhotos(trip, lookUp)).catch((error) => {
