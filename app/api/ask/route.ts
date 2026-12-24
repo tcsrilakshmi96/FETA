@@ -76,6 +76,8 @@ export type AskReply = {
   // Web pages the reply's facts or prices came from (Venice's web search,
   // never Google), safe links only, shown under the reply.
   sources?: { url: string; site: string }[];
+  // The searches this reply ran, for "Show them again" once its cards have gone.
+  again?: Again;
   weekend?: { text: string } | null; // offered for their weekend plan; their tap adds it
   itinerary?: Itinerary | null; // a full day (or up to 3), stop by stop
   tripId?: string | null; // a trip planner card (route, getting around, stays, days)
@@ -96,13 +98,16 @@ const ABOUT = ["partner", "family", "friends", "kids"] as const;
 export async function POST(request: Request) {
   const token = request.headers.get("authorization")?.replace(/^Bearer /, "");
   if (!token) return Response.json({ error: "Not signed in" }, { status: 401 });
-  let body: { message?: string; origin?: Origin | null; onScreen?: unknown };
+  let body: { message?: string; origin?: Origin | null; onScreen?: unknown; again?: unknown };
   try {
     body = await request.json();
   } catch {
     return Response.json({ error: "Bad request" }, { status: 400 });
   }
-  const message = (body.message ?? "").trim().slice(0, 500);
+  // "Show them again" on an earlier reply: its own searches run again, with
+  // no new chat reply (lib/ask-client.ts showAgain).
+  const again = cleanAgain(body.again);
+  const message = (again?.said ?? body.message ?? "").trim().slice(0, 500);
   if (!message) return Response.json({ error: "Empty message" }, { status: 400 });
 
   const db = userDb(token);
@@ -207,7 +212,8 @@ Write only plain words in "reply": never tags, code or tool calls; to look somet
   const optionsBefore: string[] = lastAssistant >= 0 ? cleanOptions(past[lastAssistant].extras?.options) : [];
   let parsed: VeniceReply;
   let read: { url: string; title: string }[] = [];
-  try {
+  if (again) parsed = { reply: "", search: again.searches, trip: again.trip };
+  else try {
     // Counted as chat spend (Venice), its web search too (venice_search).
     ({ json: parsed, sources: read } = await withCosts(db, "ask", () => (askIs({ key: [message, past.length], label: "chat reply" }), veniceJsonWeb<VeniceReply>(
       [
@@ -557,6 +563,11 @@ Write only plain words in "reply": never tags, code or tool calls; to look somet
     const { error } = await db.from("profile_lines").update({ trip: forTrip }).in("id", added.map((a) => a.id));
     if (error) console.error("Scoping trip lines failed", error.message);
   }
+  // Shown again: the places, checked now, under the reply that first had them.
+  if (again) return Response.json({ reply: "", picks, added: [], trip: header, ...(notice ? { notice } : {}) } satisfies AskReply);
+  // What this reply searched for (Feta's own words, never Google's), so
+  // "Show them again" can find them once its place cards have gone.
+  const againNext: Again | null = searches.length ? { searches: searches.map((x) => ({ ...x, near: null, instead: null })), trip: parsed.trip ?? null, said: message } : null;
   await db.from("chat_messages").insert([
     { user_id: userId, role: "user", content: message },
     {
@@ -576,6 +587,7 @@ Write only plain words in "reply": never tags, code or tool calls; to look somet
         weekend,
         ...(explained ? { why: true } : {}),
         ...(sources.length ? { sources } : {}),
+        ...(againNext ? { again: againNext } : {}),
         ...(options.length && !searches.length && !tripId ? { options } : {}),
         ...(tripId ? { trip_id: tripId } : {}),
         // Its "Plan it in Plan a trip" button comes back when Ask is opened again (audit, 3 Dec 2026).
@@ -587,7 +599,7 @@ Write only plain words in "reply": never tags, code or tool calls; to look somet
     },
   ]);
 
-  return Response.json({ reply, picks, added, ...(noted.length ? { noted } : {}), ...(todayOnly ? { today: true } : {}), trip: header, weekend, itinerary, tripId, ...(planTrip ? { planTrip } : {}), ...(outfit ? { outfit, brands } : {}), ...(notice ? { notice } : {}), ...(sources.length ? { sources } : {}), ...(options.length && !searches.length && !tripId ? { options } : {}) } satisfies AskReply);
+  return Response.json({ reply, picks, added, ...(noted.length ? { noted } : {}), ...(todayOnly ? { today: true } : {}), trip: header, weekend, itinerary, tripId, ...(planTrip ? { planTrip } : {}), ...(outfit ? { outfit, brands } : {}), ...(notice ? { notice } : {}), ...(sources.length ? { sources } : {}), ...(againNext ? { again: againNext } : {}), ...(options.length && !searches.length && !tripId ? { options } : {}) } satisfies AskReply);
 }
 
 // The day and time asked for, in the city's own time: a time with no day
@@ -634,6 +646,37 @@ async function resolvePlace(name: string | null, here: Origin | null, home: City
   // Goa, Bali or Kyoto) means the whole place around it.
   const source = city.id === home?.id ? "area" : "city";
   return { lat: found.lat, lng: found.lng, label: source === "area" ? name.slice(0, 60) : `Anywhere in ${name.slice(0, 50)}`, source, city };
+}
+
+// A reply's searches, as kept with it: what it asked for, in Feta's own
+// words. Sent back by the phone for "Show them again", so checked like any
+// input: at most 2, known fields only, short text, no Home refs (those were
+// the Home picks of that day).
+export type Again = { searches: Search[]; trip: { place?: string; dates?: string } | null; said: string };
+function cleanAgain(raw: unknown): Again | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as { searches?: unknown; trip?: unknown; said?: unknown };
+  const text = (v: unknown, n: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : null);
+  const searches = (Array.isArray(r.searches) ? r.searches : [])
+    .filter((x): x is Record<string, unknown> => !!x && typeof x === "object")
+    .slice(0, 2)
+    .map((x): Search => ({
+      category: x.category === "experiences" ? "experiences" : "food_drinks",
+      when: x.when === "weekend" ? "weekend" : "tonight",
+      place: text(x.place, 80),
+      tweaks: (Array.isArray(x.tweaks) ? x.tweaks : []).filter((t): t is string => (TWEAKS as readonly string[]).includes(String(t))),
+      note: text(x.note, 120) ?? undefined,
+      day: text(x.day, 10),
+      time: text(x.time, 5),
+      hours: typeof x.hours === "number" && Number.isFinite(x.hours) ? x.hours : undefined,
+      meal: text(x.meal, 10),
+      further: x.further === true,
+    }));
+  const said = text(r.said, 500);
+  if (!searches.length || !said) return null;
+  const t = r.trip && typeof r.trip === "object" ? (r.trip as { place?: unknown; dates?: unknown }) : null;
+  const trip = t && text(t.place, 60) ? { place: text(t.place, 60)!, ...(text(t.dates, 30) ? { dates: text(t.dates, 30)! } : {}) } : null;
+  return { searches, trip, said };
 }
 
 function cleanOptions(list: unknown): string[] {

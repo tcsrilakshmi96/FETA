@@ -25,7 +25,7 @@ function onScreen(origin: Origin) {
   return [...home.eat.map((p, i) => brief(p, `eat${i + 1}`)), ...home.do.map((p, i) => brief(p, `do${i + 1}`))];
 }
 
-export async function askFeta(message: string, origin: Origin | null): Promise<AskReply> {
+export async function askFeta(message: string, origin: Origin | null, again?: AskReply["again"]): Promise<AskReply> {
   const say = (reply: string): AskReply => ({ reply, picks: [], added: [], trip: null });
   const offline = () => typeof navigator !== "undefined" && navigator.onLine === false;
   const getToken = async () => {
@@ -38,7 +38,7 @@ export async function askFeta(message: string, origin: Origin | null): Promise<A
     const res = await fetch("/api/ask", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ message, origin, onScreen: origin ? onScreen(origin) : undefined }),
+      body: JSON.stringify({ message, origin, onScreen: origin ? onScreen(origin) : undefined, ...(again ? { again } : {}) }),
     });
     // Took too long (the server stopped it): say so, not "no internet".
     if (res.status === 504) return say("That took me too long. Try asking again?");
@@ -71,6 +71,7 @@ export type ChatMessage =
       reply?: AskReply;
       at?: number; // when its live place cards and plan were checked
       earlier?: number; // places it showed before this visit (not kept: Google's details)
+      again?: "looking" | "none"; // "Show them again": on its way, or nothing fits now
       undone?: boolean;
       notedUndone?: boolean;
       tripOnly?: boolean;
@@ -181,6 +182,23 @@ export async function sendChat(text: string, origin: Origin | null) {
   }));
 }
 
+// "Show them again" (tester, 24 Dec 2026: "2 places were here, checked live
+// at the time. Ask again" read as a dead end): the reply's own searches run
+// again (counted like any search; a recent kept set makes it free), and the
+// places, checked now, come back under it. No new chat message.
+export async function showAgain(id: number, origin: Origin | null) {
+  const m = state.messages.find((x) => x.id === id);
+  if (m?.role !== "assistant" || !m.reply?.again || m.again === "looking") return;
+  const reply = m.reply;
+  patchMessage(id, { again: "looking" });
+  const res = await askFeta(reply.again!.said, origin, reply.again);
+  if (res.picks.length) {
+    patchMessage(id, { again: undefined, earlier: undefined, at: Date.now(), reply: { ...reply, picks: res.picks } });
+  } else {
+    patchMessage(id, { again: "none", reply: { ...reply, notice: res.notice ?? (res.reply || "Nothing fits right now.") } });
+  }
+}
+
 // Earlier messages from the account: Feta's own words and cards. Place
 // cards and day plans aren't stored (only their place IDs), so an answer
 // that showed places says how many it showed.
@@ -204,6 +222,7 @@ async function loadChat(): Promise<{ messages: ChatMessage[]; trip: string | nul
       weekend: x.weekend ?? null,
       ...(x.outfit ? { outfit: x.outfit, brands: x.brands ?? [] } : {}),
       ...(x.planTrip?.place ? { planTrip: { place: String(x.planTrip.place).slice(0, 60) } } : {}),
+      ...(x.again ? { again: x.again } : {}),
       // Where its facts came from (Venice's web search): checked again on the way out.
       ...(Array.isArray(x.sources) ? { sources: webSources(x.sources.map((src) => src?.url), x.sources.filter((src) => typeof src?.url === "string")) } : {}),
     };

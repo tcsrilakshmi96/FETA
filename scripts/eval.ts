@@ -881,6 +881,10 @@ async function main() {
     freshOptions(["Yes, find one", "No, thanks"], "Want me to find a ski school?", ["Yes, find one", "No, thanks"], "Yes, find one").length && "options already answered come back under the next reply",
     freshOptions(["Yes, find one", "No, thanks"], "Want me to find a ski school?", [], "What else is there?").length !== 2 && "a new question loses its options",
     !/i === lastAssistant/.test(readFileSync("app/api/ask/route.ts", "utf8")) && "Ask's older replies go back to the model with their options",
+    // "Show them again" on an earlier reply re-runs its own searches, adds no chat message, and never carries Home refs (tester, 24 Dec 2026).
+    !/Show them again/.test(readFileSync("components/Ask.tsx", "utf8")) && "an earlier chat reply's places can't be shown again",
+    !/if \(again\) return Response\.json[\s\S]*chat_messages"\)\.insert/.test(readFileSync("app/api/ask/route.ts", "utf8")) && "\"Show them again\" adds a new chat message",
+    !/near: null, instead: null/.test(readFileSync("app/api/ask/route.ts", "utf8")) && "a kept chat search carries the day's Home refs",
     // A chat search on a trip reaches across the place (tester, 24 Dec 2026: ski lessons in Gulmarg "more than 15 km away").
     !tripWide({ lat: 34.05, lng: 74.38, source: "city", city: { id: "srinagar", lat: 34.08, lng: 74.8 } }, "bengaluru", "experiences") && "ski lessons in Gulmarg on a trip keep the everyday 15 km",
     !tripWide({ lat: 34.05, lng: 74.38, source: "city", city: { id: "srinagar", lat: 34.08, lng: 74.8 } }, "bengaluru", "food_drinks") && "food in a hill town on a trip keeps the everyday 15 km",

@@ -15,7 +15,7 @@ import PickPhoto from "@/components/PickPhoto";
 import TripCard from "@/components/TripCard";
 import { useToast } from "@/components/Toast";
 import { savePickAction } from "@/lib/db";
-import { chatState, emptyChat, openChat, patchMessage, sendChat, subscribeChat, type AskReply } from "@/lib/ask-client";
+import { chatState, emptyChat, openChat, patchMessage, sendChat, showAgain, subscribeChat, type AskReply } from "@/lib/ask-client";
 import type { Pick } from "@/lib/picks-client";
 import { loadOrigin, type Origin } from "@/lib/origin";
 import { setLinesTrip, undoLines } from "@/lib/profile-client";
@@ -133,9 +133,20 @@ export default function Ask() {
               </p>
             )}
             {/* Places aren't stored (Google's details), only that they were shown. */}
+            {/* Its searches can run again in one tap (tester, 24 Dec 2026). */}
             {m.role === "assistant" && !!m.earlier && (
               <p className={styles.attribution}>
-                {m.earlier === 1 ? "A place was" : `${m.earlier} places were`} here, checked live at the time. Ask again to see what fits now.
+                {m.again === "none"
+                  ? m.reply?.notice ?? "Nothing fits right now."
+                  : `${m.earlier === 1 ? "A place was" : `${m.earlier} places were`} here earlier. Feta doesn't keep Google's details, so they're checked again when you look${m.reply?.again ? "." : ": ask again to see what fits now."}`}
+                {m.reply?.again && m.again !== "none" && (
+                  <>
+                    {" "}
+                    <button type="button" className={styles.undo} disabled={m.again === "looking" || thinking} onClick={() => showAgain(m.id, origin)}>
+                      {m.again === "looking" ? "Looking…" : "Show them again"}
+                    </button>
+                  </>
+                )}
               </p>
             )}
             {m.role === "assistant" && m.reply?.itinerary &&<ItineraryView itinerary={m.reply.itinerary} onStop={setDetail} />}
