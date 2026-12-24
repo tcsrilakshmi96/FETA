@@ -10,7 +10,7 @@ import { useToast } from "@/components/Toast";
 import WaitFun from "@/components/WaitFun";
 import { loadOrigin } from "@/lib/origin";
 import { WHERES, styleById, type LookFor, type Where } from "@/lib/style";
-import { chooseLook, chosenLookFor, cityDay, cityNow, forgetOnMe, loadSet, loadStyleProfile, lookForPlan, newSet, saveStyleProfile, setLookFor, swapInSet, tonightPlan, wornOn, type LookSet, type StyleProfile } from "@/lib/style-client";
+import { chooseLook, chosenLookFor, cityDay, cityNow, forgetOnMe, loadSet, loadStyleProfile, lookForPlan, lookPicture, newSet, saveStyleProfile, setLookFor, swapInSet, tonightPlan, wornOn, type LookSet, type StyleProfile } from "@/lib/style-client";
 import k from "./StyleLook.module.css";
 import s from "./StyleScreens.module.css";
 
@@ -74,6 +74,16 @@ export default function Style() {
   // 2026, a look made on her photo didn't keep her face) is made as it comes
   // on screen. Photos added for "On me" before leave the phone.
   const { pic, making, waiting } = useLookPicture(look, wears, !!look);
+  // All 3 pictures are made at once as the set comes (founder's yes, 24 Dec
+  // 2026: about ₹12 a set instead of about ₹4 a look seen; testers, 23 Dec:
+  // "why after 25 seconds I have to wait every 10 seconds to get an outfit").
+  // Each is made once (lookPicture shares one ask per look), so the card
+  // finds it ready or on its way.
+  const setId = mode === "looks" && set ? set.id || set.looks.map((l) => l.id).join("|") : "";
+  useEffect(() => {
+    if (setId && set) for (const l of set.looks) void lookPicture(l, wears);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per set
+  }, [setId]);
   useEffect(() => {
     forgetOnMe();
     try {
