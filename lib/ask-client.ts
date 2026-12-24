@@ -7,6 +7,7 @@ import { loadName } from "@/lib/profile";
 import { loadOrigin } from "@/lib/origin";
 import { firstSlotName } from "@/lib/slot-label";
 import { onHome } from "@/lib/picks-store";
+import { webSources } from "@/lib/ask-rules";
 import type { Pick as PlacePick } from "@/lib/server/picks";
 
 export type { AskReply };
@@ -203,6 +204,8 @@ async function loadChat(): Promise<{ messages: ChatMessage[]; trip: string | nul
       weekend: x.weekend ?? null,
       ...(x.outfit ? { outfit: x.outfit, brands: x.brands ?? [] } : {}),
       ...(x.planTrip?.place ? { planTrip: { place: String(x.planTrip.place).slice(0, 60) } } : {}),
+      // Where its facts came from (Venice's web search): checked again on the way out.
+      ...(Array.isArray(x.sources) ? { sources: webSources(x.sources.map((src) => src?.url), x.sources.filter((src) => typeof src?.url === "string")) } : {}),
     };
     return { id: nextId++, role: "assistant", text: replyText(reply, x.picks?.length ?? 0), reply, ...(places ? { earlier: places } : {}), tripId: x.trip_id ?? null };
   });

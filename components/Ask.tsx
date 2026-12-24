@@ -117,6 +117,21 @@ export default function Ask() {
         {messages.map((m) => (
           <div key={m.id} className={styles.msg}>
             <div className={`${styles.bubble} ${m.role === "user" ? styles.fromMe : styles.fromFeta}`}>{m.role === "user" ? m.text : plainReply(m.text)}</div>
+            {/* Where a fact or price came from (Venice's web search, never Google): safe links only. */}
+            {m.role === "assistant" && !!m.reply?.sources?.length && (
+              <p className={styles.attribution}>
+                From the web:{" "}
+                {m.reply.sources.map((src, i) => (
+                  <span key={src.url}>
+                    {i > 0 && " · "}
+                    <a href={src.url} target="_blank" rel="noopener noreferrer nofollow" style={{ textDecoration: "underline" }}>
+                      {src.site}
+                    </a>
+                  </span>
+                ))}
+                {" "}· prices can change, check before you book
+              </p>
+            )}
             {/* Places aren't stored (Google's details), only that they were shown. */}
             {m.role === "assistant" && !!m.earlier && (
               <p className={styles.attribution}>

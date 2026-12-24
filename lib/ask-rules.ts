@@ -1,3 +1,4 @@
+import { carriesLink } from "@/lib/event-links";
 // What code checks in Ask Feta's answers (app/api/ask/route.ts): only the
 // things the chat model kept getting wrong. Kept apart so the quality check
 // (npm run eval) can test them without calling the model.
@@ -81,3 +82,40 @@ export function homePicks(raw: unknown): HomePick[] {
     }));
 }
 
+
+// A web page Ask Feta may link to as where it found something (founder,
+// 24 Dec 2026: web search on for Ask): a plain web address only (https, or
+// http), with a real site name, no sign-in details, no address of the
+// phone or a private network, and no other web address carried inside it
+// the way redirects do (carriesLink, as share pages check).
+export function safeWebLink(url: unknown): string | null {
+  if (typeof url !== "string" || url.length > 500) return null;
+  let u: URL;
+  try {
+    u = new URL(url.trim());
+  } catch {
+    return null;
+  }
+  if (!/^https?:$/.test(u.protocol) || u.username || u.password || (u.port && !["80", "443"].includes(u.port))) return null;
+  const host = u.hostname.toLowerCase().replace(/\.$/, "");
+  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host) || /(^|\.)(localhost|local|internal|lan|home|arpa)$/.test(host)) return null;
+  if (carriesLink(u.href)) return null;
+  return u.href;
+}
+
+// The sources shown under a chat reply: only pages the model says it used
+// that its web search really read (never a link it made up), safe ones, at
+// most 4, each with the site's name.
+export function webSources(cited: unknown, read: { url: string; title?: string }[]): { url: string; site: string }[] {
+  const key = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, "").replace(/[/#?]+$/, "").toLowerCase();
+  const pages = new Map(read.map((r) => [key(r.url), r.url]));
+  const out: { url: string; site: string }[] = [];
+  for (const c of Array.isArray(cited) ? cited : []) {
+    const page = typeof c === "string" ? pages.get(key(c)) : undefined;
+    const url = page ? safeWebLink(page) : null;
+    if (!url || out.some((o) => o.url === url)) continue;
+    out.push({ url, site: new URL(url).hostname.replace(/^www\./, "") });
+    if (out.length === 4) break;
+  }
+  return out;
+}

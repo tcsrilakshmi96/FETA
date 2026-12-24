@@ -1,4 +1,4 @@
-import { MEALS, asksQuestion, homePicks, plainReply, tripDays, withDinner, type Meal } from "@/lib/ask-rules";
+import { MEALS, asksQuestion, homePicks, plainReply, tripDays, webSources, withDinner, type Meal } from "@/lib/ask-rules";
 import { isMainlandChina, type City } from "@/lib/cities";
 import { cityAt, cityById, isCountryName, searchCities } from "@/lib/server/cities";
 import { askIs, limitNoticeHere, overBudget, withCosts } from "@/lib/server/costs";
@@ -11,7 +11,7 @@ import { planDays } from "@/lib/server/plan-days";
 import { makeLooks, styleGuide } from "@/lib/server/style";
 import { WHERES, styleById, type Look, type Where } from "@/lib/style";
 import { loadTaste, userDb, userIdFor } from "@/lib/server/taste";
-import { veniceJson, type ChatTurn } from "@/lib/server/venice";
+import { veniceJson, veniceJsonWeb, type ChatTurn } from "@/lib/server/venice";
 import type { Itinerary } from "@/lib/server/itinerary";
 import { cleanRoute, tripHeader, type RouteIn, type Trip } from "@/lib/server/trip";
 
@@ -22,7 +22,9 @@ export const maxDuration = 300; // background work started here (a city's guide 
 // Ask Feta. Venice understands the person (chat, profile updates, turning
 // words into a search); the picks engine (Gemini + Google Maps) finds the
 // places. Venice never sees Google content: only the chat text and a short
-// taste summary from Feta's own data.
+// taste summary from Feta's own data. Its reply may search the web itself
+// (Venice's own search, not Google; founder, 24 Dec 2026) for prices,
+// packages, flights, menus and dates, and links to the pages it used.
 
 type Origin = { lat: number; lng: number; label: string; source: "gps" | "area" | "city"; areaId?: string; city: City };
 
@@ -40,6 +42,8 @@ type VeniceReply = {
   search?: Search | Search[] | null;
   why?: boolean;
   options?: string[];
+  sources?: string[]; // the web pages it used for a fact or a price
+
   outfit?: { occasion?: string; vibe?: string; note?: string } | null;
 };
 
@@ -69,6 +73,9 @@ export type AskReply = {
   trip: string | null; // "Goa · 14–18 Dec"
   notice?: string;
   options?: string[]; // tap-able answers to a question Feta just asked
+  // Web pages the reply's facts or prices came from (Venice's web search,
+  // never Google), safe links only, shown under the reply.
+  sources?: { url: string; site: string }[];
   weekend?: { text: string } | null; // offered for their weekend plan; their tap adds it
   itinerary?: Itinerary | null; // a full day (or up to 3), stop by stop
   tripId?: string | null; // a trip planner card (route, getting around, stays, days)
@@ -176,7 +183,7 @@ ${people || "Nothing yet."}
 ${homeText ? `\nOn their Home right now (Feta's picks for them; eat1 and do1 are the two on Home's squares, so "my dinner pick" or "the class" means those, the rest are further down their lists; they can see the names, you can't, so say "the class" or "your dinner pick", never guess a name):\n${homeText}\nWhen they ask about one of these ("what's close to the class?", "something cheaper than that dinner"), search with "near" or "instead" set to its ref.\n` : ""}${wornText ? `\nThe look they chose to wear today: ${wornText}.\n` : ""}
 Plans with or for someone else (a date, friends, family): what you know is about this person, not the others; never assume a partner or friend likes what they like. Before searching, ask at most one short question, with "options", and only when their message leaves it open (if it already says who, what and where, search straight away and say what you assumed; testers waited through three questions): whether they want somewhere to eat and drink, something to do, or both (options like "Food and drinks", "Something to do", "Both"), unless they already said (a date night or an evening out includes dinner, a search with "meal": "dinner", unless they say they've eaten or want only drinks or only something to do; drinks are their own search, never mixed into a dinner's note, since a brewery isn't dinner); the mood (romantic, fun, chill, adventurous); and what the others like (unless it's listed above). Then act, using what suits them all; if their tastes differ, say how the plan works for both. If they say "just pick", act straight away. Never say you're looking or searching without sending the search in that same reply. What they tell you about anyone else ("he eats meat", "my mum is Jain") goes in "people", never in "learned".
 ${currentTrip ? `\nThe trip you're planning together: ${currentTrip.title}${currentTrip.start_date ? `, from ${currentTrip.start_date}` : ""}${currentTrip.who ? `, with ${currentTrip.who}` : ""}: ${currentTrip.cities.map((c) => `${c.name} ${c.nights} nights${c.base ? ` (staying near ${c.base})` : ""}`).join(", ")}. It's saved in Saved; its card has the next steps (getting around, hotels, then day plans for each city, which are kept with the trip). For day plans in its cities, point them to the card's "plan days" buttons instead of sending an itinerary.\n` : ""}
-Be a real assistant, not a menu (founder, 19 Nov 2026: "you can chat with it about anything in life and it should be able to answer and suggest"). Answer anything they ask, about going out or not (a gift idea, what to say in a toast, how to plan a busy week, a recipe, what to wear, a tricky conversation), well and briefly, from what you know; then, when it fits naturally, offer how Feta can help (a place, a plan). Never claim to have checked facts or prices live; for medical, legal or money decisions, give general guidance and suggest a professional. Help with anything about eating out, things to do, days out and trips too, even when it isn't one of Feta's usual options (a sunrise hike, a pottery class, a quiet place to read, the best time to go, what to bring or wear). Suggest things they may not have thought of, from what you know about them, and say why; offer a natural next step ("Breakfast near the trail after?"). Put what you learn about them in "learned" (e.g. "Into hikes and sunrise treks"), so Feta gets to know them over time.
+Be a real assistant, not a menu (founder, 19 Nov 2026: "you can chat with it about anything in life and it should be able to answer and suggest"). Answer anything they ask, about going out or not (a gift idea, what to say in a toast, how to plan a busy week, a recipe, what to wear, a tricky conversation), well and briefly, from what you know; then, when it fits naturally, offer how Feta can help (a place, a plan). You can look things up on the web when it helps: prices, packages, flights and fares, menus, tickets, dates, seasons and what's on. When you use something from the web, say in "reply" where you found it (the site's name), say prices and availability can change and to check before booking, and list the pages you used in "sources". Never invent a figure, a price, a date or a link: if you didn't find it, say so plainly and give a rough idea only as a rough idea. For medical, legal or money decisions, give general guidance and suggest a professional. Help with anything about eating out, things to do, days out and trips too, even when it isn't one of Feta's usual options (a sunrise hike, a pottery class, a quiet place to read, the best time to go, what to bring or wear). Suggest things they may not have thought of, from what you know about them, and say why; offer a natural next step ("Breakfast near the trail after?"). Put what you learn about them in "learned" (e.g. "Into hikes and sunrise treks"), so Feta gets to know them over time.
 Real places come only from Feta's own search, which checks them against their diet, budget, distance and opening hours. Never present a place as checked yourself; you may name a well-known place or landmark in a search "note" so Feta looks it up. Your reply is written before the search comes back: never promise to pick one or say more once results arrive; the places show under your reply, each with Feta's own reason for it. So when you search, say only what you're looking for and why that suits what they asked ("Looking for a quiet South Indian dinner near Indiranagar, then a comedy night."); never describe the places or what they'll have (a veg menu, thalis, craft beer, live music, the vibe, a view): you haven't seen them. Don't tell them what their taste is from one loved place or a tap in setup ("You like hole-in-the-wall places"); say why a search suits what they asked for instead.
 Besides talking, you can do one of these per reply (leave the others null).
 - "search": up to 2 searches at once (an array), e.g. something to do and somewhere to eat for an evening out. Each: places to eat or drink, or things to do, at any day and time: {"category": "food_drinks" or "experiences", "when": "tonight" or "weekend", "day": YYYY-MM-DD when they mean a particular day (tomorrow, Friday), else null, "time": "HH:MM" when they mean a time of day (06:00 for a sunrise hike, 13:00 for lunch), else null, "hours": how long they'll be there (1 to 6), "meal": "breakfast", "brunch", "lunch" or "dinner" when they'll eat a meal there, else null,"further": true when it's worth going beyond their usual distance (a hike, a lake, a beach, a day trip) or they ask to, "place": a city or neighbourhood they named, or null for where they are (while you're planning the trip above, or they're asking about it, always the trip's city they mean, never null), "tweaks": any of ${JSON.stringify(TWEAKS)}, "note": what they want in a few words, e.g. "romantic, quiet, live jazz" or "sunrise trek, Nandi Hills", "near": a ref from their Home ("eat1") to search close to it, else null, "instead": a ref from their Home they want swapped for something else, else null}. Feta shows the best 3 that match for each.
@@ -192,13 +199,15 @@ Reply with only a JSON object:
  "weekend": null, or a short phrase when they say they want to do something this coming weekend where they are (not a trip); Feta offers to add it, it never adds it itself,
  "trip": null, or {"place", "dates": e.g. "14–18 Dec"} while you're talking about a trip,
  "search": null or an array of 1 or 2 as above, "itinerary": null or as above, "route": null or as above, "outfit": null or as above,
- "why": true if they ask why a pick was chosen}
+ "why": true if they ask why a pick was chosen,
+ "sources": the web addresses of the pages you used for a fact or a price in "reply", exactly as your search gave them, else []}
 Write only plain words in "reply": never tags, code or tool calls; to look something up, fill "search" (or "itinerary", "route", "outfit"). Never say you're looking for something unless you fill "search" in this same reply. Never say food is safe for an allergy or a diet. Mainland China (not Hong Kong or Macau): no search, itinerary or route; give up to 3 ideas from what you know in "reply", saying they're less reliable than usual.`;
 
   let parsed: VeniceReply;
+  let read: { url: string; title: string }[] = [];
   try {
-    // Counted as chat spend (Venice).
-    parsed = await withCosts(db, "ask", () => (askIs({ key: [message, past.length], label: "chat reply" }), veniceJson<VeniceReply>(
+    // Counted as chat spend (Venice), its web search too (venice_search).
+    ({ json: parsed, sources: read } = await withCosts(db, "ask", () => (askIs({ key: [message, past.length], label: "chat reply" }), veniceJsonWeb<VeniceReply>(
       [
         { role: "system", content: system },
         // Its own past replies in the same JSON it must answer in, with the
@@ -208,7 +217,7 @@ Write only plain words in "reply": never tags, code or tool calls; to look somet
         { role: "user", content: message },
       ],
       3000,
-    )));
+    ))));
   } catch (error) {
     console.error(error);
     return Response.json({ reply: "I couldn't think just now. Try again in a moment.", picks: [], added: [], trip: null } satisfies AskReply);
@@ -218,7 +227,9 @@ Write only plain words in "reply": never tags, code or tool calls; to look somet
   // A date night includes dinner unless they said otherwise (lib/ask-rules.ts).
   const talk = [...past.filter((m) => m.role === "user").map((m) => String(m.content)), message];
   const asked = withDinner((Array.isArray(parsed.search) ? parsed.search : parsed.search ? [parsed.search] : []).filter((x): x is Search => !!x && typeof x === "object").slice(0, 2), talk);
-  let reply = plainReply(String(parsed.reply ?? "")).slice(0, 1200) || "Tell me a bit more?";
+  // Inline markers like ^1^ are dropped: the sources show as links instead.
+  let reply = plainReply(String(parsed.reply ?? "").replace(/\^\d+(,\d+)*\^/g, "")).slice(0, 1200) || "Tell me a bit more?";
+  const sources = parsed.why ? [] : webSources(parsed.sources, read);
   const tripLabel = parsed.trip?.place ? [parsed.trip.place, parsed.trip.dates].filter(Boolean).join(" · ").slice(0, 60) : null;
 
   // "Why this one?": answer from the reasons Feta already wrote.
@@ -556,6 +567,7 @@ Write only plain words in "reply": never tags, code or tool calls; to look somet
         trip: header,
         weekend,
         ...(explained ? { why: true } : {}),
+        ...(sources.length ? { sources } : {}),
         ...(options.length && !searches.length && !tripId ? { options } : {}),
         ...(tripId ? { trip_id: tripId } : {}),
         // Its "Plan it in Plan a trip" button comes back when Ask is opened again (audit, 3 Dec 2026).
@@ -567,7 +579,7 @@ Write only plain words in "reply": never tags, code or tool calls; to look somet
     },
   ]);
 
-  return Response.json({ reply, picks, added, ...(noted.length ? { noted } : {}), ...(todayOnly ? { today: true } : {}), trip: header, weekend, itinerary, tripId, ...(planTrip ? { planTrip } : {}), ...(outfit ? { outfit, brands } : {}), ...(notice ? { notice } : {}), ...(options.length && !searches.length && !tripId ? { options } : {}) } satisfies AskReply);
+  return Response.json({ reply, picks, added, ...(noted.length ? { noted } : {}), ...(todayOnly ? { today: true } : {}), trip: header, weekend, itinerary, tripId, ...(planTrip ? { planTrip } : {}), ...(outfit ? { outfit, brands } : {}), ...(notice ? { notice } : {}), ...(sources.length ? { sources } : {}), ...(options.length && !searches.length && !tripId ? { options } : {}) } satisfies AskReply);
 }
 
 // The day and time asked for, in the city's own time: a time with no day

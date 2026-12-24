@@ -30,6 +30,7 @@ export const PRICE_USD = {
   gemini_vision: 0.004, // reading up to 8 inspiration photos into styles (tokens, roughly)
   gemini_image: 0.045, // one drawing of a person in a style (Gemini image model)
   venice_chat: 0.006, // one Ask Feta reply (Venice, tokens, roughly; trackVenice counts the real tokens)
+  venice_search: 0.01, // one web search inside an Ask Feta reply (Venice: $10 per 1,000, on top of the tokens)
 } as const;
 export type Sku = keyof typeof PRICE_USD;
 
@@ -103,7 +104,7 @@ export async function paidFetch(sku: Sku, url: string, init: RequestInit = {}): 
   if (url.includes("api.venice.ai")) {
     if (res.ok) {
       const data = await res.clone().json().catch(() => ({}));
-      trackVenice(JSON.parse(String(init.body ?? "{}")).model ?? "", data.usage);
+      trackVenice(JSON.parse(String(init.body ?? "{}")).model ?? "", data);
     }
   } else if (url.includes("generativelanguage.googleapis.com")) {
     if (res.ok) trackGemini(sku, await res.clone().json().catch(() => null));
@@ -159,10 +160,19 @@ const VENICE_USD_PER_M: Record<string, { input: number; output: number }> = {
   "claude-haiku-5-5": { input: 0.1, output: 0.5 },
   "claude-opus-5-5": { input: 4, output: 20 },
 };
-function trackVenice(model: string, usage: { prompt_tokens?: number; completion_tokens?: number } | undefined) {
+// Each reply says what it cost (`cost.usd`, its tokens plus any web search;
+// checked 24 Dec 2026), so that is what's logged; the web search, when the
+// model ran one, shows apart as venice_search, so Admin → Costs can see it.
+function trackVenice(model: string, data: { usage?: { prompt_tokens?: number; completion_tokens?: number }; cost?: { usd?: unknown }; venice_parameters?: { web_search_citations?: unknown[] } }) {
+  const searched = (data.venice_parameters?.web_search_citations?.length ?? 0) > 0;
+  const search = searched ? PRICE_USD.venice_search : 0;
+  if (searched) add("venice_search", 1, search);
   const rate = VENICE_USD_PER_M[model];
-  if (!rate || !usage) return track("venice_chat");
-  add("venice_chat", 1, ((usage.prompt_tokens ?? 0) * rate.input + (usage.completion_tokens ?? 0) * rate.output) / 1e6);
+  const usd = data.cost?.usd;
+  const said = typeof usd === "number" && Number.isFinite(usd) && usd >= 0 ? usd : null;
+  if (said !== null) return add("venice_chat", 1, Math.max(0, said - search));
+  if (!rate || !data.usage) return track("venice_chat");
+  add("venice_chat", 1, ((data.usage.prompt_tokens ?? 0) * rate.input + (data.usage.completion_tokens ?? 0) * rate.output) / 1e6);
 }
 
 // Work that keeps going after the reply (a slow events search, the day's

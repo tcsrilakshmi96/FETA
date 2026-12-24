@@ -8,7 +8,7 @@
 // for a final check before release (about ₹50; ask the founder first). In
 // live mode the expectations that name test places are skipped.
 
-import { asksQuestion, homePicks, plainReply, tripDays, withDinner } from "@/lib/ask-rules";
+import { asksQuestion, homePicks, plainReply, safeWebLink, tripDays, webSources, withDinner } from "@/lib/ask-rules";
 import { kindOfPlace } from "@/lib/place-words";
 import type { Place } from "@/lib/server/places";
 import { wholeSentences } from "@/lib/server/trip-plan";
@@ -876,6 +876,20 @@ async function main() {
     tripDays("two nights in Goa") !== 2 && "\"two nights in Goa\" isn't read as 2",
     tripDays("Is Porto rainy in December?") !== 0 && "a question about a place is read as a trip",
     tripDays("Is Kyoto worth a day?") !== 1 && "\"worth a day\" is read as a trip of 2 days or more",
+    // Web search in Ask (founder, 24 Dec 2026): a source shows only if it is a safe web page its search really read.
+    !safeWebLink("https://thevar.sg/menu/") && "a plain web page can't be a chat source",
+    safeWebLink("javascript:alert(1)") && "a script link can be a chat source",
+    safeWebLink("data:text/html,hi") && "a data link can be a chat source",
+    safeWebLink("https://user:pass@example.com/") && "a link with sign-in details can be a chat source",
+    safeWebLink("http://127.0.0.1/admin") && "an address on a private network can be a chat source",
+    safeWebLink("http://localhost:3000/") && "the phone's own address can be a chat source",
+    safeWebLink("https://example.com/out?u=https%3A%2F%2Fevil.example") && "a redirect carrying another address can be a chat source",
+    webSources(["https://made-up.example/price"], [{ url: "https://thevar.sg/menu/" }]).length !== 0 && "a link the model made up shows as a chat source",
+    webSources(["https://www.thevar.sg/menu"], [{ url: "https://thevar.sg/menu/" }])[0]?.site !== "thevar.sg" && "a page the search read isn't shown as a chat source",
+    webSources(["javascript:alert(1)"], [{ url: "javascript:alert(1)" }]).length !== 0 && "an unsafe page the search read shows as a chat source",
+    webSources(["https://a.com/", "https://b.com/", "https://c.com/", "https://d.com/", "https://e.com/"], ["a", "b", "c", "d", "e"].map((x) => ({ url: `https://${x}.com/` }))).length > 4 && "more than 4 sources show under a chat reply",
+    !/veniceJsonWeb</.test(readFileSync("app/api/ask/route.ts", "utf8")) && "Ask Feta's chat reply doesn't have web search on",
+    /enable_web_search/.test(readFileSync("lib/server/trip-plan.ts", "utf8") + readFileSync("lib/server/trip-edit.ts", "utf8")) && "web search is on outside Ask Feta's chat reply",
     kindOfPlace("portuguese_restaurant") !== "Portuguese restaurants" && "a people loses its capital in a skip reason",
     kindOfPlace("south_indian_restaurant") !== "South Indian restaurants" && "\"South Indian\" loses its capitals",
     kindOfPlace("vegan_restaurant") !== "vegan restaurants" && "\"vegan\" is capitalised like a people",
