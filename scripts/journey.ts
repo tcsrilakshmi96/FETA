@@ -378,7 +378,7 @@ async function main() {
     const foodList = async () => {
       await p.evaluate(() => (document.querySelector("button[aria-label^='Food and drinks']") as HTMLButtonElement | null)?.click());
       await p.waitForFunction(() => location.pathname === "/picks", { timeout: 15000 }).catch(() => null);
-      await p.waitForFunction(() => !document.body.innerText.includes("Finding") && !document.querySelector("[data-waiting]"), { timeout: 60000 }).catch(() => null);
+      await p.waitForFunction(() => !/Finding|Looking for the best picks/.test(document.body.innerText) && !document.querySelector("[data-waiting]"), { timeout: 60000 }).catch(() => null);
       await wait(1500);
       return p.evaluate(() => document.body.innerText);
     };
@@ -395,7 +395,7 @@ async function main() {
       await click(p, /Home$/);
       await p.waitForFunction(() => location.pathname === "/home" && !document.body.innerText.includes("Finding") && !document.querySelector("[data-waiting]"), { timeout: 60000 }).catch(() => null);
       const after = await foodList();
-      check(korean.test(after) && !korean.test(before), `Turning on ${turnOn} in You brings Korean places to the picks`, `before: ${korean.test(before)}, after: ${korean.test(after)}`);
+      check(korean.test(after) && !korean.test(before), `Turning on ${turnOn} in You brings Korean places to the picks`, `before: ${korean.test(before)}, after: ${korean.test(after)} | ${after.slice(0, 700).replace(/\n/g, " · ")}`);
     }
 
     // A reload on the picks list shows the list kept on the phone, with no new
