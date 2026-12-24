@@ -18,7 +18,7 @@ export type WebSource = { url: string; title: string };
 // maxTokens: a trip route with many cities needs room (a cut-off reply
 // loses the route).
 export async function veniceJson<T>(messages: ChatTurn[], maxTokens = 1500, model = VENICE_MODEL): Promise<T> {
-  return (await veniceCall<T>(messages, maxTokens, model, false)).json;
+  return (await veniceCall<T>(messages, maxTokens, model, null)).json;
 }
 
 // Ask Feta's chat reply with Venice's web search on "auto": the model
@@ -26,11 +26,12 @@ export async function veniceJson<T>(messages: ChatTurn[], maxTokens = 1500, mode
 // menu, a date), about $0.01 a search on top of its tokens (founder, 24 Dec
 // 2026: "turn on web search for ask feta please"). The pages it read come
 // back with the reply, so the chat can link to them.
-export async function veniceJsonWeb<T>(messages: ChatTurn[], maxTokens = 1500): Promise<{ json: T; sources: WebSource[] }> {
-  return veniceCall<T>(messages, maxTokens, VENICE_MODEL, true);
+// search: "on" always searches (a price question, `webSearchFor` in lib/ask-rules.ts).
+export async function veniceJsonWeb<T>(messages: ChatTurn[], maxTokens = 1500, search: "on" | "auto" = "auto"): Promise<{ json: T; sources: WebSource[] }> {
+  return veniceCall<T>(messages, maxTokens, VENICE_MODEL, search);
 }
 
-async function veniceCall<T>(messages: ChatTurn[], maxTokens: number, model: string, web: boolean): Promise<{ json: T; sources: WebSource[] }> {
+async function veniceCall<T>(messages: ChatTurn[], maxTokens: number, model: string, web: "on" | "auto" | null): Promise<{ json: T; sources: WebSource[] }> {
   const res = await paidFetch("venice_chat", "https://api.venice.ai/api/v1/chat/completions", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.VENICE_API_KEY}` },
@@ -38,7 +39,7 @@ async function veniceCall<T>(messages: ChatTurn[], maxTokens: number, model: str
       model,
       messages,
       response_format: { type: "json_object" },
-      venice_parameters: { include_venice_system_prompt: false, ...(web ? { enable_web_search: "auto" } : {}) },
+      venice_parameters: { include_venice_system_prompt: false, ...(web ? { enable_web_search: web } : {}) },
       max_tokens: maxTokens,
     }),
     // A bigger model thinks a little longer, and a web search adds a few seconds.

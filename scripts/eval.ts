@@ -8,7 +8,7 @@
 // for a final check before release (about ₹50; ask the founder first). In
 // live mode the expectations that name test places are skipped.
 
-import { asksQuestion, freshOptions, homePicks, plainReply, safeWebLink, tripDays, tripWide, webSources, withDinner, withoutPromise } from "@/lib/ask-rules";
+import { asksQuestion, freshOptions, homePicks, plainReply, safeWebLink, tripDays, tripWide, webSearchFor, webSources, withDinner, withoutPromise } from "@/lib/ask-rules";
 import { kindOfPlace } from "@/lib/place-words";
 import type { Place } from "@/lib/server/places";
 import { wholeSentences } from "@/lib/server/trip-plan";
@@ -906,6 +906,9 @@ async function main() {
     webSources(["https://www.thevar.sg/menu"], [{ url: "https://thevar.sg/menu/" }])[0]?.site !== "thevar.sg" && "a page the search read isn't shown as a chat source",
     webSources(["javascript:alert(1)"], [{ url: "javascript:alert(1)" }]).length !== 0 && "an unsafe page the search read shows as a chat source",
     webSources(["https://a.com/", "https://b.com/", "https://c.com/", "https://d.com/", "https://e.com/"], ["a", "b", "c", "d", "e"].map((x) => ({ url: `https://${x}.com/` }))).length > 4 && "more than 4 sources show under a chat reply",
+    webSearchFor("What is the cost per person for the tasting menu at Thevar in Singapore?") !== "on" && "a price question in Ask isn't always looked up on the web",
+    webSearchFor("Flights Bengaluru to Srinagar late December, roughly how much?") !== "on" && "a flight question in Ask isn't always looked up on the web",
+    webSearchFor("Plan my date night") !== "auto" && "a date night in Ask always runs a web search",
     !/veniceJsonWeb</.test(readFileSync("app/api/ask/route.ts", "utf8")) && "Ask Feta's chat reply doesn't have web search on",
     /enable_web_search/.test(readFileSync("lib/server/trip-plan.ts", "utf8") + readFileSync("lib/server/trip-edit.ts", "utf8")) && "web search is on outside Ask Feta's chat reply",
     kindOfPlace("portuguese_restaurant") !== "Portuguese restaurants" && "a people loses its capital in a skip reason",

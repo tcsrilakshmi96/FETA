@@ -1,4 +1,4 @@
-import { MEALS, asksQuestion, homePicks, plainReply, freshOptions, tripDays, tripWide, webSources, withDinner, withoutPromise, type Meal } from "@/lib/ask-rules";
+import { MEALS, asksQuestion, homePicks, plainReply, freshOptions, tripDays, tripWide, webSearchFor, webSources, withDinner, withoutPromise, type Meal } from "@/lib/ask-rules";
 import { isMainlandChina, type City } from "@/lib/cities";
 import { cityAt, cityById, isCountryName, searchCities } from "@/lib/server/cities";
 import { askIs, limitNoticeHere, overBudget, withCosts } from "@/lib/server/costs";
@@ -227,6 +227,7 @@ Write only plain words in "reply": never tags, code or tool calls; to look somet
         { role: "user", content: message },
       ],
       3000,
+      webSearchFor(message),
     ))));
   } catch (error) {
     console.error(error);

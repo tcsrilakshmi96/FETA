@@ -156,3 +156,12 @@ export function freshOptions(options: string[], reply: string, before: string[],
   const answered = before.some((o) => o.toLowerCase() === message.trim().toLowerCase());
   return answered && same(options, before) ? [] : options;
 }
+
+// Web search for a chat reply: always for a question about a price, a fare,
+// a package, a menu, tickets or dates, else the model decides ("auto").
+// Live test, 24 Dec 2026: on "auto", "What is the cost per person for the
+// tasting menu at Thevar?" wasn't looked up, and the answer was "I couldn't
+// confirm"; the package and flight questions were.
+export function webSearchFor(message: string): "on" | "auto" {
+  return /\b(price[sd]?|pricing|cost[s]?|how much|fares?|flights?|tickets?|packages?|menus?|rates?|fees?|entry|book(ing)?|open(ing)? (dates?|hours|times)|timings?|schedule|when (is|does|do|are)|what dates?|₹|rs\.?|inr|usd|\$|€|£)\b|[₹$€£]/i.test(message) ? "on" : "auto";
+}
