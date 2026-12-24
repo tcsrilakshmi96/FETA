@@ -8,7 +8,7 @@
 // for a final check before release (about ₹50; ask the founder first). In
 // live mode the expectations that name test places are skipped.
 
-import { asksQuestion, freshOptions, homePicks, plainReply, safeWebLink, shortWebReply, tripDays, tripWide, webSearchFor, webSources, withDinner, withoutPromise } from "@/lib/ask-rules";
+import { asksQuestion, freshOptions, homePicks, plainReply, safeWebLink, shortWebReply, travelSite, tripDays, tripWide, webSearchFor, webSources, withDinner, withoutPromise } from "@/lib/ask-rules";
 import { kindOfPlace } from "@/lib/place-words";
 import type { Place } from "@/lib/server/places";
 import { wholeSentences } from "@/lib/server/trip-plan";
@@ -910,6 +910,12 @@ async function main() {
     webSources(["https://made-up.example/price"], [{ url: "https://thevar.sg/menu/" }]).length !== 0 && "a link the model made up shows as a chat source",
     webSources(["https://www.timeout.com/singapore/x"], [{ url: "https://timeout.com/singapore/x/" }])[0]?.site !== "timeout.com" && "a trusted page the search read isn't shown as a chat source",
     webSources(["https://randomblog.example.com/thevar"], [{ url: "https://randomblog.example.com/thevar" }]).length !== 0 && "a site Feta doesn't trust shows as a chat source (founder: trusted sites only)",
+    webSources(["https://www.booking.com/hotel/in/x.html"], [{ url: "https://www.booking.com/hotel/in/x.html" }]).length !== 1 && "a booking site the search read isn't shown as a chat source",
+    !travelSite("https://www.makemytrip.com/flights/") && "a travel site can't be a chat source",
+    !travelSite("https://www.google.com/travel/flights?q=x") && "Google Flights can't be a chat source",
+    travelSite("https://www.google.com/search?q=x") && "a Google search page can be a chat source",
+    travelSite("https://booking.com.evil.example/") && "a look-alike of a booking site can be a chat source",
+    travelSite("https://www.booking.com/out?u=https%3A%2F%2Fevil.example") && "a redirect on a booking site can be a chat source",
     webSources(["javascript:alert(1)"], [{ url: "javascript:alert(1)" }]).length !== 0 && "an unsafe page the search read shows as a chat source",
     webSources(["timeout.com", "lbb.in", "dice.fm", "ra.co", "klook.com"].map((x) => `https://${x}/a`), ["timeout.com", "lbb.in", "dice.fm", "ra.co", "klook.com"].map((x) => ({ url: `https://${x}/a` }))).length > 4 && "more than 4 sources show under a chat reply",
     webSearchFor("What is the cost per person for the tasting menu at Thevar in Singapore?") !== "on" && "a price question in Ask isn't always looked up on the web",

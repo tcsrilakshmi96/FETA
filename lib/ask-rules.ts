@@ -107,7 +107,35 @@ export function safeWebLink(url: unknown): string | null {
 // that its web search really read (never a link it made up), safe ones on a
 // site Feta trusts (her guides, the known ticket and listing sites,
 // Instagram; `trustedEventLink`, as share pages; founder, 24 Dec
-// 2026: "trusted sites only"), at most 4, each with the site's name.
+// 2026: "trusted sites only"), or a booking or travel site (`travelSite`), at most 4, each with the site's name.
+// Booking and travel sites Ask Feta may also link to as where it found a
+// price or a date (founder, 24 Dec 2026: "add booking sites and travel
+// sites"): restaurant booking, stays, flights, trains and buses, tours.
+// Exact sites only, as `trustedEventLink` (a "www.", "m." or "in." in front
+// is fine); Google only for Google Flights and Hotels pages.
+const TRAVEL_SITES = new Set([
+  // restaurant booking
+  "opentable.com", "opentable.co.uk", "resy.com", "sevenrooms.com", "exploretock.com", "thefork.com", "quandoo.com", "chope.co", "tablecheck.com", "eazydiner.com",
+  // stays
+  "booking.com", "agoda.com", "expedia.com", "expedia.co.in", "expedia.co.uk", "hotels.com", "airbnb.com", "airbnb.co.in", "airbnb.co.uk", "vrbo.com", "hostelworld.com", "trivago.com", "trivago.in", "tripadvisor.com", "tripadvisor.in", "tripadvisor.co.uk",
+  // flights, trains and buses
+  "skyscanner.com", "skyscanner.net", "skyscanner.co.in", "kayak.com", "kayak.co.in", "kayak.co.uk", "momondo.com", "makemytrip.com", "goibibo.com", "cleartrip.com", "ixigo.com", "yatra.com", "easemytrip.com", "irctc.co.in", "redbus.in", "trainline.com", "omio.com", "12go.asia", "rome2rio.com", "flixbus.com",
+  // tours and activities
+  "getyourguide.com", "viator.com", "headout.com", "thrillophilia.com", "tiqets.com",
+]);
+export function travelSite(url: string): boolean {
+  if (!/^https:\/\//.test(url) || carriesLink(url)) return false;
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return false;
+  }
+  const host = u.hostname.replace(/\.$/, "").replace(/^(www|m|in)\./, "");
+  if (host === "google.com" || host === "google.co.in") return /^\/travel\/(flights|hotels)(\/|$)/.test(u.pathname);
+  return TRAVEL_SITES.has(host);
+}
+
 export function webSources(cited: unknown, read: { url: string; title?: string }[]): { url: string; site: string }[] {
   const key = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, "").replace(/[/#?]+$/, "").toLowerCase();
   const pages = new Map(read.map((r) => [key(r.url), r.url]));
@@ -115,7 +143,7 @@ export function webSources(cited: unknown, read: { url: string; title?: string }
   for (const c of Array.isArray(cited) ? cited : []) {
     const page = typeof c === "string" ? pages.get(key(c)) : undefined;
     const url = page ? safeWebLink(page) : null;
-    if (!url || !trustedEventLink(url) || out.some((o) => o.url === url)) continue;
+    if (!url || !(trustedEventLink(url) || travelSite(url)) || out.some((o) => o.url === url)) continue;
     out.push({ url, site: new URL(url).hostname.replace(/^www\./, "") });
     if (out.length === 4) break;
   }
