@@ -45,7 +45,9 @@ export function markSeen(placeIds: string[]) {
   seenBefore();
   const now = new Date().getTime();
   const seen = readSeen();
-  for (const id of placeIds) seen[id] ??= now;
+  // When each was last shown, so a place shown every day is never "New"
+  // again once its first showing is 14 days old.
+  for (const id of placeIds) seen[id] = now;
   const kept = Object.entries(seen)
     .filter(([, t]) => now - t < KEEP)
     .sort((a, b) => b[1] - a[1])
