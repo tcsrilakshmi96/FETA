@@ -563,7 +563,7 @@ export function rulesBroken(place: Place, opts: FilterOpts): Broken[] {
         ? !openFor(place, opts.at.weekday, opts.at.start, opts.at.minutes)
         : opts.category === "food_drinks"
       : (opts.when === "tonight" && !openTonight(place, opts.city, { evening: opts.evening, category: opts.category, fullHour: opts.fullHour })) ||
-        (opts.when === "weekend" && !opensOnWeekend(place)) ||
+        (opts.when === "weekend" && !opensOnWeekend(place, opts.category)) ||
         (opts.taste.openLate && opts.when === "tonight" && !opensLate(place, opts.city)))
   )
     out.push({ why: "hours", line: opts.at ? "Not open at that time" : `Not open ${slotWord(opts.when, opts.city)}` });
@@ -675,8 +675,12 @@ export function openFor(place: Place, day: number, start: number, minutes: numbe
   });
 }
 
-function opensOnWeekend(place: Place) {
-  const days = place.regularOpeningHours?.periods?.map((p) => p.open.day) ?? [];
+// As by day and at a time asked for: a thing to do Google has no hours for
+// (a trail, a lake, a park) counts as open; a place to eat or drink doesn't.
+function opensOnWeekend(place: Place, category: Category) {
+  const periods = place.regularOpeningHours?.periods;
+  if (!periods?.length) return category === "experiences";
+  const days = periods.map((p) => p.open.day);
   return days.includes(6) || days.includes(0);
 }
 

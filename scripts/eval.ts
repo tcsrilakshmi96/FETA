@@ -1311,6 +1311,11 @@ async function main() {
       openTonight(place(10, 17, morning.timeZone), morning, { evening: true }) && "a museum that shuts at 5 fits an evening ask",
       !openTonight({ id: "park" } as Parameters<typeof openTonight>[0], morning, { category: "experiences" }) && "a park with no hours on Google doesn't fit Today",
       openTonight({ id: "cafe" } as Parameters<typeof openTonight>[0], morning, { category: "food_drinks" }) && "a café with no hours on Google fits Today",
+      // The same at the weekend (audit, 28 Dec 2026: hikes, the weekend's trip out, were dropped for having no hours)
+      ...(["experiences", "food_drinks"] as const).map((category) => {
+        const hours = rulesBroken({ id: category, location: { latitude: 12.97, longitude: 77.6 }, userRatingCount: 100, rating: 4.5, primaryType: category === "experiences" ? "hiking_area" : "restaurant", types: [category === "experiences" ? "hiking_area" : "restaurant"], displayName: { text: "Trail" } } as never, { taste: { answers: EMPTY_ANSWERS, lines: [], yes: [], no: [] } as unknown as Taste, category, when: "weekend", origin: { lat: 12.97, lng: 77.6 }, exclude: new Set(), city: morning }).some((b) => b.why === "hours");
+        return category === "experiences" ? hours && "a trail with no hours on Google doesn't fit This weekend" : !hours && "a restaurant with no hours on Google fits This weekend";
+      }),
     ].filter(Boolean);
     if (slotFails.length) {
       failed++;
