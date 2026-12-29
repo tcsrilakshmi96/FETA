@@ -355,7 +355,7 @@ export default function NightPlan({ start, origin, onClose, onSaved, onCancelled
                     if (await cancelPlan(planId)) {
                       onCancelled?.(planId);
                       onClose();
-                    }
+                    } else toast("Couldn't cancel the plan just now. Try again.");
                   }}
                 >
                   Yes, cancel
