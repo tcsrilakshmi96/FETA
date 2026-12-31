@@ -143,7 +143,13 @@ Use the dates and slots exactly as in the plan. Never name a specific place: Fet
   const notes: string[] = [];
   const cityAt = (name: string) => next.cities.findIndex((c) => c.name.toLowerCase() === String(name ?? "").toLowerCase());
   let routeChanged = false;
-  for (const o of (ask.ops ?? []).slice(0, 6)) {
+  // The route and areas change first: a changed route plans its days again
+  // anyway, so a stop found for a day before it (about ₹7 each) would be
+  // thrown away, and named in the reply though it isn't on the trip.
+  const ops = (ask.ops ?? []).slice(0, 6);
+  const stopOp = (o: Op) => o.op === "swap" || o.op === "remove_stop" || o.op === "add_stop";
+  for (const o of [...ops.filter((o) => !stopOp(o)), ...ops.filter(stopOp)]) {
+    if (stopOp(o) && routeChanged) continue;
     if (o.op === "nights" && cityAt(o.city) >= 0) {
       next.cities[cityAt(o.city)] = { ...next.cities[cityAt(o.city)], nights: Math.max(1, Math.min(30, Math.round(Number(o.nights) || next.cities[cityAt(o.city)].nights))) };
       routeChanged = true;
