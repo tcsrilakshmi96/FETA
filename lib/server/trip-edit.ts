@@ -161,9 +161,9 @@ Use the dates and slots exactly as in the plan. Never name a specific place: Fet
     } else if (o.op === "remove_city" && cityAt(o.city) >= 0 && next.cities.length > 1) {
       next.cities.splice(cityAt(o.city), 1);
       routeChanged = true;
-    } else if (o.op === "area" && cityAt(o.city) >= 0) {
+    } else if (o.op === "area" && cityAt(o.city) >= 0 && typeof o.area === "string" && o.area.trim()) {
       const i = cityAt(o.city);
-      next.cities[i] = { ...next.cities[i], base: String(o.area).slice(0, 40) };
+      next.cities[i] = { ...next.cities[i], base: o.area.trim().slice(0, 40) };
       const stays = { ...next.stays };
       delete stays[String(i)];
       next.stays = stays;
